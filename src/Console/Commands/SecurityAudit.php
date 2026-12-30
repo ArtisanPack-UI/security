@@ -93,7 +93,7 @@ class SecurityAudit extends Command
 
         if (in_array('dependencies', $scannersToRun, true)) {
             $this->runTask('Dependency Scanner', function () use (&$findings) {
-                $scanner = new DependencyScanner;
+                $scanner = DependencyScanner::fromConfig();
                 $findings = array_merge($findings, $scanner->scan());
 
                 return true;

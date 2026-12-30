@@ -243,7 +243,7 @@ class SecurityBaseline extends Command
         $this->output->writeln('<fg=green>done</>');
 
         $this->output->write('  Dependency scan... ');
-        $scanner = new DependencyScanner;
+        $scanner = DependencyScanner::fromConfig();
         $findings = array_merge($findings, $scanner->scan());
         $this->output->writeln('<fg=green>done</>');
 

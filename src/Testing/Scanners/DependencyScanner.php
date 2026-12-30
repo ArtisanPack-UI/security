@@ -30,12 +30,31 @@ class DependencyScanner implements ScannerInterface
      */
     protected ?string $advisoryDatabase = null;
 
+    /**
+     * Create a new scanner.
+     *
+     * Relative paths are resolved from the application's base path. Absolute
+     * paths are used as they are.
+     */
     public function __construct(
         protected string $composerLockPath = 'composer.lock',
         protected string $packageLockPath = 'package-lock.json',
     ) {
-        $this->composerLockPath = base_path($composerLockPath);
-        $this->packageLockPath = base_path($packageLockPath);
+        $this->composerLockPath = $this->resolvePath($composerLockPath);
+        $this->packageLockPath = $this->resolvePath($packageLockPath);
+    }
+
+    /**
+     * Create a scanner for the lock files set in `artisanpack.security.testing.scanners.dependencies`.
+     *
+     * @since 2.2.1
+     */
+    public static function fromConfig(): self
+    {
+        return new self(
+            (string) (config('artisanpack.security.testing.scanners.dependencies.composerLock') ?: 'composer.lock'),
+            (string) (config('artisanpack.security.testing.scanners.dependencies.packageLock') ?: 'package-lock.json'),
+        );
     }
 
     public function scan(): array
@@ -66,6 +85,18 @@ class DependencyScanner implements ScannerInterface
         $this->advisoryDatabase = $path;
 
         return $this;
+    }
+
+    /**
+     * Resolve a lock file path, leaving absolute Unix, Windows and UNC paths alone.
+     */
+    protected function resolvePath(string $path): string
+    {
+        if (preg_match('#^(?:[/\\\\]|[A-Za-z]:[/\\\\])#', $path) === 1) {
+            return $path;
+        }
+
+        return base_path($path);
     }
 
     /**

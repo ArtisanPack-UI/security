@@ -55,7 +55,7 @@ class SecurityScan extends Command
 
         if ($type === 'all' || $type === 'dependencies') {
             $this->info('Running dependency scan...');
-            $scanner = new DependencyScanner;
+            $scanner = DependencyScanner::fromConfig();
             $depFindings = $scanner->scan();
             $findings = array_merge($findings, $depFindings);
             $this->line("  Found {$this->countFindings($depFindings)} issues");
