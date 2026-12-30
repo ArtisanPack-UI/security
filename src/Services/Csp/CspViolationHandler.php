@@ -221,7 +221,7 @@ class CspViolationHandler
             'blocked_uri' => $this->getUri($report, ['blocked-uri', 'blockedUri', 'blockedURL']),
             'violated_directive' => $violated ?? $effective ?? '',
             'effective_directive' => $effective,
-            'original_policy' => $this->getValue($report, ['original-policy', 'originalPolicy'], 10000),
+            'original_policy' => $this->getPolicy($report),
             'disposition' => $this->getValue($report, ['disposition']) === 'report' ? 'report' : 'enforce',
             'referrer' => $this->getUri($report, ['referrer']),
             'script_sample' => $this->getValue($report, ['script-sample', 'scriptSample', 'sample'], 255),
@@ -287,6 +287,21 @@ class CspViolationHandler
         $uri = (string) preg_replace('#^([a-z][a-z0-9+.\-]*://)[^/]*@#i', '$1', $uri);
 
         return $uri === '' ? null : mb_substr($uri, 0, 2048, 'UTF-8');
+    }
+
+    /**
+     * Get the policy from the report, without its nonces. Hashes are kept.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    protected function getPolicy(array $report): ?string
+    {
+        $policy = $this->getValue($report, ['original-policy', 'originalPolicy'], PHP_INT_MAX);
+
+        // Before cutting, so that no half nonce is left at the end.
+        return $policy === null
+            ? null
+            : mb_substr((string) preg_replace("/'nonce-[^'\s;,]*'?/i", "'nonce-REDACTED'", $policy), 0, 10000, 'UTF-8');
     }
 
     /**

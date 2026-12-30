@@ -3,9 +3,11 @@
 declare(strict_types=1);
 
 use ArtisanPackUI\Security\Events\CspViolationReceived;
+use ArtisanPackUI\Security\Http\Controllers\CspViolationController;
 use ArtisanPackUI\Security\Models\CspViolationReport;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -250,4 +252,34 @@ it('prunes with the configured retention by default', function (): void {
     $this->artisan('security:csp:prune', ['--force' => true])->assertSuccessful();
 
     expect(CspViolationReport::query()->count())->toBe(0);
+});
+
+it('stores the policy without its nonces', function (): void {
+    sendLegacyReport(['original-policy' => "script-src 'self' 'nonce-SECRET+/=' 'sha256-abc='; style-src 'NONCE-SECRET'"]);
+    sendLegacyReport(['blocked-uri' => 'inline', 'original-policy' => str_repeat('x', 9990)." 'nonce-SECRET'"]);
+
+    $policies = CspViolationReport::query()->orderBy('id')->pluck('original_policy');
+
+    expect($policies[0])->toBe("script-src 'self' 'nonce-REDACTED' 'sha256-abc='; style-src 'nonce-REDACTED'")
+        ->and(mb_strlen($policies[1]))->toBe(10000)
+        ->and($policies[1])->not->toContain('SEC');
+});
+
+it('reads no more of a body than the limit', function (): void {
+    $body = fopen('php://temp', 'r+');
+    fwrite($body, str_repeat(' ', 200000));
+    $request = Request::create('/csp-violation', 'POST', content: $body);
+
+    expect($request->headers->has('Content-Length'))->toBeFalse()
+        ->and(app(CspViolationController::class)->report($request)->getStatusCode())->toBe(204)
+        ->and(ftell($body))->toBeLessThan(80000);
+});
+
+it('reads a body that was read before', function (): void {
+    $request = Request::create('/csp-violation', 'POST', content: json_encode(['csp-report' => ['violated-directive' => 'script-src']]));
+    $request->getContent();
+
+    app(CspViolationController::class)->report($request);
+
+    expect(CspViolationReport::query()->count())->toBe(1);
 });

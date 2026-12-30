@@ -43,9 +43,13 @@ class CspViolationController extends Controller
     public function report(Request $request): Response
     {
         try {
-            if ((int) $request->header('Content-Length') <= self::MAX_BODY_BYTES
-                && strlen($content = (string) $request->getContent()) <= self::MAX_BODY_BYTES) {
-                $this->handler->handlePayload(json_decode($content, true, 32));
+            if ((int) $request->header('Content-Length') <= self::MAX_BODY_BYTES) {
+                // A request can leave out its length, so never read more than one byte over the limit.
+                $content = (string) stream_get_contents($request->getContent(true), self::MAX_BODY_BYTES + 1);
+
+                if (strlen($content) <= self::MAX_BODY_BYTES) {
+                    $this->handler->handlePayload(json_decode($content, true, 32));
+                }
             }
         } catch (Throwable $e) {
             // Limited, because reports can be sent by anyone, any number of times.
