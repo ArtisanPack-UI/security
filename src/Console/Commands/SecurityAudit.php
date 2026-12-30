@@ -22,7 +22,6 @@ use ArtisanPackUI\Security\Testing\Reporting\SecurityReportGenerator;
 use ArtisanPackUI\Security\Testing\Scanners\ConfigurationScanner;
 use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
 use ArtisanPackUI\Security\Testing\Scanners\OwaspScanner;
-use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -66,6 +65,13 @@ class SecurityAudit extends Command
         'critical' => 4,
     ];
 
+    /**
+     * Titles of the tasks that stopped with an error.
+     *
+     * @var list<string>
+     */
+    protected array $failedTasks = [];
+
     public function handle(): int
     {
         $silent = $this->option('silent');
@@ -77,6 +83,7 @@ class SecurityAudit extends Command
 
         $startTime = microtime(true);
         $findings = [];
+        $this->failedTasks = [];
 
         // Determine which scanners to run
         $scannersToRun = $this->getScannersToRun();
@@ -132,6 +139,18 @@ class SecurityAudit extends Command
             $analyzer = new ImpactAnalyzer($benchmarkResults);
             $performanceFindings = $analyzer->analyze();
             $findings = array_merge($findings, $performanceFindings);
+        }
+
+        // A scanner that crashed found nothing, which must not look like a clean result
+        foreach (array_intersect($this->failedTasks, $this->availableScanners) as $title) {
+            $findings[] = SecurityFinding::fromVulnerability([
+                'title' => "{$title} Did Not Finish",
+                'description' => "The {$title} stopped with an error, so its results are incomplete.",
+                'severity' => SecurityFinding::SEVERITY_HIGH,
+                'category' => 'A05:2021-Security Misconfiguration',
+                'remediation' => 'Fix the error and run the audit again',
+                'metadata' => ['notChecked' => DependencyScanner::NOT_CHECKED_FAILED],
+            ]);
         }
 
         // Filter by severity if specified
@@ -193,7 +212,9 @@ class SecurityAudit extends Command
 
         if (! $silent) {
             $this->newLine();
-            if ($gateResult->passed) {
+            if ($gateResult->passed && DependencyScanner::lookupSkipped($findings)) {
+                $this->warn('Security audit finished, but not all dependencies were checked for vulnerabilities (see the info findings).');
+            } elseif ($gateResult->passed) {
                 $this->info('Security audit passed!');
             } else {
                 $this->error('Security audit failed!');
@@ -236,6 +257,7 @@ class SecurityAudit extends Command
             try {
                 $task();
             } catch (Throwable $e) {
+                $this->failedTasks[] = $title;
                 Log::error("Security audit task '{$title}' failed: {$e->getMessage()}", [
                     'task' => $title,
                     'exception' => get_class($e),
@@ -342,7 +364,8 @@ class SecurityAudit extends Command
             $findingSeverity = strtolower($finding->severity ?? 'info');
             $findingLevel = $this->severityLevels[$findingSeverity] ?? 0;
 
-            return $findingLevel >= $minLevel;
+            // What was not checked has to stay visible at every severity.
+            return $findingLevel >= $minLevel || isset($finding->metadata['notChecked']);
         });
     }
 
@@ -405,7 +428,8 @@ class SecurityAudit extends Command
         try {
             $result = $task();
             $this->output->writeln($result ? '<fg=green>DONE</>' : '<fg=yellow>SKIPPED</>');
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
+            $this->failedTasks[] = $title;
             $this->output->writeln('<fg=red>FAILED</>');
             $this->error("    Error: {$e->getMessage()}");
         }

@@ -187,6 +187,19 @@ class SecurityScan extends Command
         }
 
         $this->newLine();
+
+        if (DependencyScanner::lookupFailed($findings)) {
+            $this->error('Scan incomplete: not all dependencies could be checked for vulnerabilities.');
+
+            return self::FAILURE;
+        }
+
+        if (DependencyScanner::lookupSkipped($findings)) {
+            $this->warn('Scan finished, but not all dependencies were checked for vulnerabilities (see the info findings).');
+
+            return self::SUCCESS;
+        }
+
         $this->info('Scan passed!');
 
         return self::SUCCESS;

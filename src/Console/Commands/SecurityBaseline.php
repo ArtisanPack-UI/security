@@ -18,6 +18,7 @@ use ArtisanPackUI\Security\Testing\Scanners\ConfigurationScanner;
 use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
 use ArtisanPackUI\Security\Testing\Scanners\OwaspScanner;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 class SecurityBaseline extends Command
 {
@@ -244,8 +245,17 @@ class SecurityBaseline extends Command
 
         $this->output->write('  Dependency scan... ');
         $scanner = DependencyScanner::fromConfig();
-        $findings = array_merge($findings, $scanner->scan());
+        $dependencyFindings = $scanner->scan();
         $this->output->writeln('<fg=green>done</>');
+
+        // What was not checked is not a known issue to accept
+        foreach ($dependencyFindings as $finding) {
+            if (isset($finding->metadata['notChecked'])) {
+                $this->warn(OutputFormatter::escape("  {$finding->description}"));
+            } else {
+                $findings[] = $finding;
+            }
+        }
 
         $this->output->write('  Configuration scan... ');
         $scanner = new ConfigurationScanner;

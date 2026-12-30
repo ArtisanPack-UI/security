@@ -312,6 +312,25 @@ return [
                 'enabled' => true,
                 'composerLock' => base_path('composer.lock'),
                 'packageLock' => base_path('package-lock.json'),
+
+                /*
+                 * Look up published advisories on packagist.org and
+                 * registry.npmjs.org. Only the names of packages installed
+                 * from those registries are sent, plus versions for npm.
+                 * When false, only the local advisory file is used.
+                 */
+                'online' => env('SECURITY_SCAN_ONLINE', true),
+
+                /*
+                 * Path to a local advisory file. When set, nothing is looked
+                 * up online.
+                 */
+                'advisories' => env('SECURITY_SCAN_ADVISORIES'),
+
+                /*
+                 * Seconds to wait for each lookup.
+                 */
+                'timeout' => 15,
             ],
             'configuration' => [
                 'enabled' => true,
