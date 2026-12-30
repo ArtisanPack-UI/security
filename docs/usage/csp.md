@@ -325,7 +325,7 @@ CSP_REPORT_ONLY=false
     'enabled' => env('SECURITY_CSP_REPORTING_ENABLED', true),
     'uri' => '/csp-violation',
     'storeViolations' => env('SECURITY_CSP_STORE_VIOLATIONS', true),
-    'maxReportsPerMinute' => 60,    // per IP address, 0 = no limit
+    'maxReportsPerMinute' => 60,    // requests per IP address, 0 = no limit
     'maxStoredViolations' => 10000, // 0 = no limit
     'retentionDays' => 30,          // used by security:csp:prune
 ],
@@ -335,12 +335,14 @@ CSP_REPORT_ONLY=false
 
 The package registers `POST /csp-violation` and adds it to the policy as `report-uri`. The endpoint is public, because browsers send reports without signing in. It accepts `report-uri` reports (`application/csp-report`) and Reporting API reports (`application/reports+json`).
 
-It answers `204` to every request, or `429` once an IP address has sent more than `maxReportsPerMinute` reports. Bodies over 64 KB are ignored.
+It answers `204` to every request, or `429` once an IP address has sent more than `maxReportsPerMinute` requests in a minute. One request can hold up to 20 reports. Bodies over 64 KB are ignored.
 
 ### What Is Stored
 
 - The same violation on the same page is one record with a counter.
-- Query strings, fragments, user names and passwords are removed from addresses, because they can hold tokens. **Paths are kept.** If your application puts secrets in paths, such as `/reset-password/{token}`, add those routes to `excludedRoutes` or set `storeViolations` to `false`.
+- Query strings, fragments, user names and passwords are removed from addresses, because they can hold tokens. **Paths are kept.** If your application puts secrets in paths, such as `/reset-password/{token}`, add those routes to `excludedRoutes`, so that their pages send no reports. A report from the next page can still name such a page as its referrer. To collect nothing at all, set `reporting.enabled` to `false`.
+- Setting `storeViolations` to `false` only turns off the database. The addresses, with their paths, are then written to the application log instead.
+- Nonces are removed from the stored policy.
 - Above `maxStoredViolations` records, the ones seen longest ago are deleted.
 
 ### Viewing Violations

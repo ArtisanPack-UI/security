@@ -161,19 +161,23 @@ php artisan security:scan-dependencies [options]
 | `--format=<format>` | Output format (table, json, sarif) |
 | `--output=<file>` | Write the result to a file |
 | `--advisories=<file>` | Use a local advisory file instead of going online |
-| `--fail-on=<level>` | Lowest severity that makes the command fail (default: high; `none` never fails) |
+| `--fail-on=<level>` | Lowest severity that makes the command fail (default: high). With `none`, neither findings nor an incomplete scan make it fail, but wrong options still do |
 
 **Exit codes:**
 
 | Code | Meaning |
 |------|---------|
-| `0` | Nothing at or above `--fail-on` was found, or the check is turned off |
-| `1` | A vulnerable package was found, or the options are wrong |
-| `2` | The advisories could not be looked up, so the result is incomplete |
+| `0` | Nothing at or above `--fail-on` was found, vulnerabilities were not checked because the scan is offline without a local advisory file, or `--fail-on=none` is used |
+| `1` | Something at or above `--fail-on` was found (also when a lookup failed), or the scan could not start: no lock file, or the `--advisories` file does not exist |
+| `2` | The lookup or the scan failed, so the result is incomplete (`0` with `--fail-on=none`) |
 
 **What is sent:** the names of packages from packagist.org go to Packagist, and the names and versions of packages from the public npm registry go to npm. Packages from other sources (private repositories, local paths, Git) are never sent. The command says how many it did not check.
 
-To stay offline, set `SECURITY_SCAN_ONLINE=false`. Without a local advisory file (`--advisories` or `SECURITY_SCAN_ADVISORIES`), the command then says that nothing was checked.
+To stay offline, use a local advisory file (`--advisories` or `SECURITY_SCAN_ADVISORIES`), or set `SECURITY_SCAN_ONLINE=false`. Offline mode without a local file **skips the vulnerability check**: the command warns that the dependencies were not checked and exits with `0`. Both variables need the `online` and `advisories` keys in your config. If you published it before 2.2.1, add them first (see [UPGRADE.md](../../UPGRADE.md)).
+
+In a local advisory file, an entry without a version range counts for every version, and an entry without a known severity counts as high.
+
+npm prerelease names other than `alpha`, `beta` and `rc`, such as `1.0.0-canary.1`, can't be compared reliably. When the installed version or the range of an advisory has one, the advisory is always reported, so check those by hand.
 
 ---
 

@@ -281,8 +281,8 @@ return [
             'logToSecurityEvents' => true,
 
             /*
-             * Reports accepted per minute from one IP address. Further ones
-             * get a 429 response. 0 means no limit.
+             * Requests accepted per minute from one IP address, each with up
+             * to 20 reports. Further ones get a 429 response. 0 means no limit.
              */
             'maxReportsPerMinute' => 60,
 
@@ -347,7 +347,8 @@ return [
                  * Look up published advisories on packagist.org and
                  * registry.npmjs.org. Only the names of packages installed
                  * from those registries are sent, plus versions for npm.
-                 * When false, only the local advisory file is used.
+                 * When false, only the local advisory file is used. Without
+                 * one, vulnerabilities are not checked.
                  */
                 'online' => env('SECURITY_SCAN_ONLINE', true),
 
