@@ -62,7 +62,7 @@ class CspDashboard extends Component
 
     public function render()
     {
-        return view('security::livewire.csp-dashboard');
+        return view('artisanpack-ui-security::livewire.csp-dashboard');
     }
 
     protected function loadStats(): void

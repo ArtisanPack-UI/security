@@ -1,133 +1,110 @@
+{{-- Plain markup on purpose: this package does not require a component library. --}}
 <div>
     <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">CSP Violation Dashboard</h1>
-        <select wire:model.live="days" class="select select-bordered">
-            <option value="1">Last 24 hours</option>
-            <option value="7">Last 7 days</option>
-            <option value="14">Last 14 days</option>
-            <option value="30">Last 30 days</option>
+        <h1 class="text-2xl font-bold">{{ __('CSP Violation Dashboard') }}</h1>
+        <select wire:model.live="days" class="select select-bordered" aria-label="{{ __('Period') }}">
+            <option value="1">{{ __('Last 24 hours') }}</option>
+            <option value="7">{{ __('Last 7 days') }}</option>
+            <option value="14">{{ __('Last 14 days') }}</option>
+            <option value="30">{{ __('Last 30 days') }}</option>
         </select>
     </div>
 
     {{-- Statistics Cards --}}
-    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <x-artisanpack-stat
-            title="Total Violations"
-            :value="number_format($totalViolations)"
-            icon="heroicon-o-shield-exclamation"
-            color="text-error"
-        />
-        <x-artisanpack-stat
-            title="Unique Violations"
-            :value="number_format($uniqueViolations)"
-            icon="heroicon-o-finger-print"
-            color="text-warning"
-        />
-        <x-artisanpack-stat
-            title="Enforced"
-            :value="number_format($enforcedCount)"
-            icon="heroicon-o-x-circle"
-            color="text-error"
-        />
-        <x-artisanpack-stat
-            title="Report Only"
-            :value="number_format($reportOnlyCount)"
-            icon="heroicon-o-document-text"
-            color="text-info"
-        />
-    </div>
+    <dl class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        @foreach([
+            __('Total Violations') => $totalViolations,
+            __('Unique Violations') => $uniqueViolations,
+            __('Enforced') => $enforcedCount,
+            __('Report Only') => $reportOnlyCount,
+        ] as $label => $value)
+            <div class="card bg-base-100 border border-base-300 p-4">
+                <dt class="text-sm">{{ $label }}</dt>
+                <dd class="text-2xl font-bold">{{ number_format($value) }}</dd>
+            </div>
+        @endforeach
+    </dl>
 
-    {{-- Charts --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <x-artisanpack-card>
-            <x-slot:header>
-                <h3 class="text-lg font-bold">Violations by Directive</h3>
-            </x-slot:header>
-            @if(count($violationsByDirectiveChart) > 0)
-                <x-artisanpack-chart wire:model="violationsByDirectiveChart" class="h-64" />
-            @else
-                <div class="flex items-center justify-center h-64 text-gray-500">
-                    No violation data available.
-                </div>
-            @endif
-        </x-artisanpack-card>
-
-        <x-artisanpack-card>
-            <x-slot:header>
-                <h3 class="text-lg font-bold">Violation Trend</h3>
-            </x-slot:header>
-            @if(count($violationTrendChart) > 0)
-                <x-artisanpack-chart wire:model="violationTrendChart" class="h-64" />
-            @else
-                <div class="flex items-center justify-center h-64 text-gray-500">
-                    No trend data available.
-                </div>
-            @endif
-        </x-artisanpack-card>
+        @foreach([
+            [__('Violations by Directive'), __('Directive'), $violationsByDirectiveChart, __('No violation data available.')],
+            [__('New Violations per Day'), __('Day'), $violationTrendChart, __('No trend data available.')],
+        ] as [$title, $heading, $chart, $empty])
+            <section class="card bg-base-100 border border-base-300 p-4">
+                <h2 class="text-lg font-bold mb-2">{{ $title }}</h2>
+                @if(count($chart['data']['labels'] ?? []) > 0)
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th scope="col">{{ $heading }}</th>
+                                <th scope="col">{{ __('Violations') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach($chart['data']['labels'] as $index => $label)
+                                <tr>
+                                    <td>{{ $label }}</td>
+                                    <td>{{ number_format($chart['data']['datasets'][0]['data'][$index] ?? 0) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                @else
+                    <p>{{ $empty }}</p>
+                @endif
+            </section>
+        @endforeach
     </div>
 
     {{-- Top Blocked URIs and Recent Violations --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <x-artisanpack-card>
-            <x-slot:header>
-                <h3 class="text-lg font-bold">Top Blocked URIs</h3>
-            </x-slot:header>
+        <section class="card bg-base-100 border border-base-300 p-4">
+            <h2 class="text-lg font-bold mb-2">{{ __('Top Blocked URIs') }}</h2>
             @forelse($topBlockedUris as $item)
                 <div class="flex items-center justify-between p-2 border-b last:border-b-0">
-                    <span class="text-sm truncate flex-1" title="{{ $item['full_uri'] }}">
-                        {{ $item['uri'] }}
-                    </span>
-                    <span class="badge badge-error ml-2">{{ number_format($item['count']) }}</span>
+                    <span class="text-sm truncate flex-1" title="{{ $item['full_uri'] }}">{{ $item['uri'] }}</span>
+                    <span class="badge ml-2">{{ number_format($item['count']) }}</span>
                 </div>
             @empty
-                <p class="text-gray-500 p-4">No blocked URIs recorded.</p>
+                <p>{{ __('No blocked URIs recorded.') }}</p>
             @endforelse
-        </x-artisanpack-card>
+        </section>
 
-        <x-artisanpack-card>
-            <x-slot:header>
-                <h3 class="text-lg font-bold">Recent Violations</h3>
-            </x-slot:header>
+        <section class="card bg-base-100 border border-base-300 p-4">
+            <h2 class="text-lg font-bold mb-2">{{ __('Recent Violations') }}</h2>
             @forelse($recentViolations as $violation)
                 <div class="flex items-center gap-4 p-2 border-b last:border-b-0">
-                    <x-artisanpack-icon name="heroicon-o-shield-exclamation" class="w-5 h-5 text-error flex-shrink-0" />
                     <div class="flex-1 min-w-0">
                         <div class="font-medium truncate">{{ $violation['directive'] }}</div>
-                        <div class="text-sm text-gray-500 truncate">{{ $violation['blocked_uri'] }}</div>
+                        <div class="text-sm truncate">{{ $violation['blocked_uri'] }}</div>
                     </div>
-                    <div class="text-right flex-shrink-0">
-                        <span class="badge badge-ghost">{{ $violation['occurrence_count'] }}x</span>
-                        <div class="text-xs text-gray-500">{{ $violation['last_seen'] }}</div>
+                    <div class="text-right shrink-0">
+                        <span class="badge">{{ $violation['occurrence_count'] }}x</span>
+                        <div class="text-xs">{{ $violation['last_seen'] }}</div>
                     </div>
                 </div>
             @empty
-                <p class="text-gray-500 p-4">No violations recorded.</p>
+                <p>{{ __('No violations recorded.') }}</p>
             @endforelse
-        </x-artisanpack-card>
+        </section>
     </div>
 
     {{-- CSP Configuration Info --}}
-    <x-artisanpack-card class="mt-6">
-        <x-slot:header>
-            <h3 class="text-lg font-bold">Current Configuration</h3>
-        </x-slot:header>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-2">
+    <section class="card bg-base-100 border border-base-300 p-4 mt-6">
+        <h2 class="text-lg font-bold mb-2">{{ __('Current Configuration') }}</h2>
+        <dl class="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-                <span class="text-gray-500">CSP Enabled:</span>
-                <span class="font-medium {{ config('artisanpack.security.csp.enabled', true) ? 'text-success' : 'text-error' }}">
-                    {{ config('artisanpack.security.csp.enabled', true) ? 'Yes' : 'No' }}
-                </span>
+                <dt class="inline">{{ __('CSP Enabled:') }}</dt>
+                <dd class="inline font-medium">{{ config('artisanpack.security.csp.enabled', true) ? __('Yes') : __('No') }}</dd>
             </div>
             <div>
-                <span class="text-gray-500">Mode:</span>
-                <span class="font-medium {{ config('artisanpack.security.csp.reportOnly', false) ? 'text-warning' : 'text-success' }}">
-                    {{ config('artisanpack.security.csp.reportOnly', false) ? 'Report Only' : 'Enforcing' }}
-                </span>
+                <dt class="inline">{{ __('Mode:') }}</dt>
+                <dd class="inline font-medium">{{ config('artisanpack.security.csp.reportOnly', false) ? __('Report Only') : __('Enforcing') }}</dd>
             </div>
             <div>
-                <span class="text-gray-500">Preset:</span>
-                <span class="font-medium">{{ ucfirst(config('artisanpack.security.csp.preset', 'livewire')) }}</span>
+                <dt class="inline">{{ __('Preset:') }}</dt>
+                <dd class="inline font-medium">{{ ucfirst(config('artisanpack.security.csp.preset', 'livewire')) }}</dd>
             </div>
-        </div>
-    </x-artisanpack-card>
+        </dl>
+    </section>
 </div>
