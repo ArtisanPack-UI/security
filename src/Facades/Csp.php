@@ -24,6 +24,13 @@ use Illuminate\Support\Facades\Facade;
 class Csp extends Facade
 {
     /**
+     * The policy is made anew for each request, so don't hold on to one.
+     *
+     * @var bool
+     */
+    protected static $cached = false;
+
+    /**
      * Get the registered name of the component.
      */
     protected static function getFacadeAccessor(): string

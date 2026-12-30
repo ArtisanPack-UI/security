@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace ArtisanPackUI\Security\Services\Csp;
 
+use ArrayObject;
 use ArtisanPackUI\Security\Contracts\CspPolicyInterface;
 use ArtisanPackUI\Security\Contracts\SecurityEventLoggerInterface;
 use ArtisanPackUI\Security\Services\Csp\Presets\CspPresetInterface;
@@ -56,13 +57,20 @@ class CspPolicyService implements CspPolicyInterface
 
     /**
      * Create a new CSP policy service instance.
+     *
+     * @param  ArrayObject<string, CspPresetInterface>|null  $customPresets  Presets that are kept between requests.
      */
     public function __construct(
         protected CspNonceGenerator $nonceGenerator,
         protected ?SecurityEventLoggerInterface $logger = null,
+        protected ?ArrayObject $customPresets = null,
     ) {
         $this->builder = new CspPolicyBuilder;
         $this->registerDefaultPresets();
+
+        foreach ($this->customPresets ?? [] as $name => $preset) {
+            $this->presets[$name] = $preset;
+        }
     }
 
     /**
@@ -71,6 +79,10 @@ class CspPolicyService implements CspPolicyInterface
     public function registerPreset(string $name, CspPresetInterface $preset): self
     {
         $this->presets[$name] = $preset;
+
+        if ($this->customPresets !== null) {
+            $this->customPresets[$name] = $preset;
+        }
 
         return $this;
     }

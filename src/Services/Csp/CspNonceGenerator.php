@@ -24,10 +24,16 @@ class CspNonceGenerator
 
     /**
      * Create a new nonce generator instance.
+     *
+     * The configured length is at least 16 bytes, the minimum the CSP
+     * specification recommends. `csp.nonce.length` is the key read before 2.2.1.
      */
     public function __construct(?int $length = null)
     {
-        $this->length = $length ?? config('artisanpack.security.csp.nonce.length', 16);
+        $this->length = $length ?? max(16, (int) (
+            config('artisanpack.security.csp.nonce.length')
+            ?? config('artisanpack.security.csp.nonceLength')
+        ));
     }
 
     /**

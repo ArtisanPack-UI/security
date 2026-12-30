@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace ArtisanPackUI\Security;
 
+use ArrayObject;
 use ArtisanPackUI\Security\Console\Commands\CheckSecurityConfiguration;
 use ArtisanPackUI\Security\Console\Commands\ClearRateLimits;
 use ArtisanPackUI\Security\Console\Commands\CspPrune;
@@ -116,17 +117,19 @@ class SecurityServiceProvider extends ServiceProvider
      */
     protected function registerCspServices(): void
     {
-        $this->app->scoped(CspNonceGenerator::class, function ($app): CspNonceGenerator {
-            return new CspNonceGenerator(
-                (int) config('artisanpack.security.csp.nonce.length', 16),
+        $this->app->scoped(CspNonceGenerator::class, fn (): CspNonceGenerator => new CspNonceGenerator);
+
+        // Scoped like the nonce: the policy contains it, so in a long-lived
+        // worker both have to start over with each request.
+        $this->app->scoped(CspPolicyService::class, function ($app): CspPolicyService {
+            return new CspPolicyService(
+                $app->make(CspNonceGenerator::class),
+                customPresets: $app->make('artisanpack.security.csp.presets'),
             );
         });
 
-        $this->app->singleton(CspPolicyService::class, function ($app): CspPolicyService {
-            return new CspPolicyService(
-                $app->make(CspNonceGenerator::class),
-            );
-        });
+        // Presets are usually registered once, at boot, and have to outlive the policy.
+        $this->app->singleton('artisanpack.security.csp.presets', fn (): ArrayObject => new ArrayObject);
 
         $this->app->bind(CspPolicyInterface::class, CspPolicyService::class);
 
