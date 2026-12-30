@@ -502,7 +502,7 @@ The headers sent by the `security.headers` middleware. See [Security Headers](..
 
 ```php
 'security-headers' => [
-    'Strict-Transport-Security' => 'max-age=31536000',
+    'Strict-Transport-Security' => 'max-age=86400',
     'X-Frame-Options' => 'SAMEORIGIN',
     'X-Content-Type-Options' => 'nosniff',
     'Referrer-Policy' => 'strict-origin-when-cross-origin',

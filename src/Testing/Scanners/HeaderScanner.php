@@ -95,7 +95,7 @@ class HeaderScanner implements ScannerInterface
                 'severity' => 'high',
                 'title' => 'Missing HSTS Header',
                 'description' => 'Strict-Transport-Security header is not set',
-                'remediation' => 'Add Strict-Transport-Security: max-age=31536000; includeSubDomains',
+                'remediation' => 'Add Strict-Transport-Security: max-age=86400, then raise it in steps to 31536000 (1 year)',
             ],
             'Content-Security-Policy' => [
                 'severity' => 'high',
@@ -289,7 +289,7 @@ class HeaderScanner implements ScannerInterface
                     "HSTS max-age ({$maxAge}s) is less than 1 year",
                     'A05:2021-Security Misconfiguration',
                     'Strict-Transport-Security header',
-                    'Increase max-age to at least 31536000 (1 year)',
+                    'Once every page works over HTTPS, raise max-age in steps to 31536000 (1 year)',
                 );
             }
         }

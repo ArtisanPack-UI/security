@@ -106,7 +106,7 @@ trait TestsSecurityHeaders
                 'Missing HSTS Header',
                 'Response does not include Strict-Transport-Security header',
                 'A05:2021-Security Misconfiguration',
-                remediation: 'Add Strict-Transport-Security: max-age=31536000; includeSubDomains',
+                remediation: 'Add Strict-Transport-Security: max-age=86400, then raise it in steps to 31536000 (1 year)',
             ));
 
             return;
@@ -120,7 +120,7 @@ trait TestsSecurityHeaders
                     'Short HSTS Max-Age',
                     "HSTS max-age ({$maxAge}) is less than recommended 1 year",
                     'A05:2021-Security Misconfiguration',
-                    remediation: 'Increase max-age to at least 31536000 (1 year)',
+                    remediation: 'Once every page works over HTTPS, raise max-age in steps to 31536000 (1 year)',
                 ));
             }
         }

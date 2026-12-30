@@ -13,7 +13,7 @@ Read "Upgrading to 2.2.1" in [UPGRADE.md](UPGRADE.md) before you update: the `se
 
 ### Security
 
-- The `security.headers` middleware sends headers again. Since 2.0.0 it read a config key the package did not ship, so it sent nothing unless you had added `security-headers` yourself. The defaults are `Strict-Transport-Security: max-age=31536000`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Strict-Transport-Security is sent over HTTPS only. A header your application sets itself wins over a default. **Behavior change:** routes with this middleware now get these headers, also when you published the config.
+- The `security.headers` middleware sends headers again. Since 2.0.0 it read a config key the package did not ship, so it sent nothing unless you had added `security-headers` yourself. The defaults are `Strict-Transport-Security: max-age=86400` (one day), `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. Strict-Transport-Security is sent over HTTPS only. A header your application sets itself wins over a default. **Behavior change:** routes with this middleware now get these headers, also when you published the config.
 - `security:scan-dependencies` checks real advisories. It knew four packages, so a clean result meant nothing. It now asks Packagist and the npm registry about the versions in your lock files, or uses a local advisory file. Only packages from the public registries are sent, and the command says how many it did not check. When the lookup fails, the scan is incomplete and never counts as passed: `security:scan-dependencies` exits with `2`, and `security:scan`, `security:audit` and the security gate fail. **Behavior change:** these commands go online by default. Set `SECURITY_SCAN_ONLINE=false` to prevent that.
 - The CSP violation endpoint can no longer be used to fill the database or the log. It accepts 60 reports per minute from one IP address (`csp.reporting.maxReportsPerMinute`), ignores bodies over 64 KB, applies `csp.reporting.maxStoredViolations`, and logs at most one invalid report per minute, without its content.
 - CSP violation reports are stored and logged without query strings, fragments, user names and passwords, which can hold password reset and login tokens. Reports stored earlier are not changed.
@@ -32,6 +32,7 @@ Read "Upgrading to 2.2.1" in [UPGRADE.md](UPGRADE.md) before you update: the `se
 - These settings now have an effect: `csp.nonceLength` (at least 16), `csp.upgradeInsecureRequests` when `false`, `csp.blockAllMixedContent` when `true`, `csp.reporting.retentionDays` (the default for `security:csp:prune`) and `testing.baseline.path`.
 - Turning off `csp.enabled` or `headers.enabled` no longer breaks routes that use the `csp` or `security.headers` middleware.
 - `security:csp:test` without `--preset` tests the configured policy instead of an empty one.
+- The header checks advise raising the HSTS `max-age` in steps to one year, instead of starting there. They still report anything shorter than a year.
 - `security:audit` reports a scanner that stopped with an error instead of leaving it out.
 
 ### Changed

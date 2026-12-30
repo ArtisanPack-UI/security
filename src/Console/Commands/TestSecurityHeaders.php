@@ -292,7 +292,7 @@ class TestSecurityHeaders extends Command
             $maxAge = (int) $matches[1];
             if ($maxAge < 31536000) { // Less than 1 year
                 $result['grade'] = 'B';
-                $result['message'] = 'max-age should be at least 31536000 (1 year)';
+                $result['message'] = 'Once every page works over HTTPS, raise max-age in steps to 31536000 (1 year)';
             }
             if ($maxAge < 86400) { // Less than 1 day
                 $result['grade'] = 'C';

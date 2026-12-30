@@ -18,7 +18,7 @@ The headers are not sent on routes without the middleware.
 
 | Header | Default | Purpose |
 |--------|---------|---------|
-| `Strict-Transport-Security` | `max-age=31536000` | Browsers use HTTPS only for this host, for one year. Sent over HTTPS only. |
+| `Strict-Transport-Security` | `max-age=86400` | Browsers use HTTPS only for this host, for one day. Sent over HTTPS only. |
 | `X-Frame-Options` | `SAMEORIGIN` | Other sites can't show your pages in a frame. |
 | `X-Content-Type-Options` | `nosniff` | Browsers don't guess file types. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see your domain, not the full address. |
@@ -57,6 +57,7 @@ Set `SECURITY_HEADERS_ENABLED=false` to turn the middleware off everywhere.
 
 Once a browser has seen this header, it refuses plain HTTP for your host until `max-age` runs out. You can't take that back quickly, so:
 
+- Start with the default of one day (`86400`). When every page works over HTTPS, raise it to a month (`2592000`), and then to a year (`31536000`). The header checks report anything shorter than a year with low severity.
 - Add `includeSubDomains` only when every subdomain has HTTPS.
 - Add `preload` only when you want the domain on the browsers' built-in list. Getting off that list takes months.
 - To stop using HTTPS, first send `max-age=0` for a while.

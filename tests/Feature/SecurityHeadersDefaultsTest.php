@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use ArtisanPackUI\Security\Console\Commands\TestSecurityHeaders;
 use ArtisanPackUI\Security\Http\Middleware\SecurityHeadersMiddleware;
 use ArtisanPackUI\Security\SecurityServiceProvider;
 use Illuminate\Http\Response;
@@ -14,7 +15,7 @@ beforeEach(function (): void {
 it('sends safe headers with the shipped config', function (): void {
     $this->get('https://localhost/headers')
         ->assertOk()
-        ->assertHeader('Strict-Transport-Security', 'max-age=31536000')
+        ->assertHeader('Strict-Transport-Security', 'max-age=86400')
         ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
         ->assertHeader('X-Content-Type-Options', 'nosniff')
         ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
@@ -72,3 +73,12 @@ it('keeps routes working when the middleware is turned off', function (string $a
     'security.headers' => ['security.headers', 'artisanpack.security.headers.enabled', 'X-Frame-Options'],
     'csp' => ['csp', 'artisanpack.security.csp.enabled', 'Content-Security-Policy'],
 ]);
+
+it('advises raising the default HSTS max-age in steps', function () {
+    $command = new TestSecurityHeaders;
+    $result = (new ReflectionMethod($command, 'validateHsts'))->invoke($command, config('artisanpack.security.security-headers')['Strict-Transport-Security']);
+
+    expect($result['status'])->toBe('pass')
+        ->and($result['grade'])->toBe('B')
+        ->and($result['message'])->toContain('in steps');
+});

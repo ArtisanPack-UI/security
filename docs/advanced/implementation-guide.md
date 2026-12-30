@@ -186,7 +186,7 @@ Configure headers in `config/artisanpack/security.php`:
 
 ```php
 'security-headers' => [
-    'Strict-Transport-Security' => 'max-age=31536000',
+    'Strict-Transport-Security' => 'max-age=86400',
     'X-Frame-Options' => 'SAMEORIGIN',
     'X-Content-Type-Options' => 'nosniff',
     'Referrer-Policy' => 'strict-origin-when-cross-origin',

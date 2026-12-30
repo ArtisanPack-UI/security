@@ -27,7 +27,7 @@ class SecurityHeadersMiddleware
      * @var array<string, string>
      */
     protected const DEFAULTS = [
-        'Strict-Transport-Security' => 'max-age=31536000',
+        'Strict-Transport-Security' => 'max-age=86400',
         'X-Frame-Options' => 'SAMEORIGIN',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',

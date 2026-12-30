@@ -64,13 +64,15 @@ return [
     |
     | Strict-Transport-Security is only sent over HTTPS. Browsers then refuse
     | plain HTTP on this host for `max-age` seconds, and there is no quick way
-    | back. Add `includeSubDomains` only when every subdomain has HTTPS.
+    | back. The default is one day. Raise it in steps, up to a year (31536000),
+    | once every page works over HTTPS. Add `includeSubDomains` only when every
+    | subdomain has HTTPS.
     |
     | The Content-Security-Policy comes from the `csp` middleware, so it is
     | not set here.
     */
     'security-headers' => [
-        'Strict-Transport-Security' => 'max-age=31536000',
+        'Strict-Transport-Security' => 'max-age=86400',
         'X-Frame-Options' => 'SAMEORIGIN',
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
