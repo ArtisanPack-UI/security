@@ -39,7 +39,7 @@ class SecurityBaseline extends Command
     public function handle(): int
     {
         $action = $this->argument('action');
-        $path = $this->option('path') ?? $this->defaultPath;
+        $path = $this->option('path') ?? config('artisanpack.security.testing.baseline.path') ?? $this->defaultPath;
 
         return match ($action) {
             'show' => $this->showBaseline($path),
