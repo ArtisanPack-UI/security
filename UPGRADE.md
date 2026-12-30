@@ -1,5 +1,18 @@
 # Upgrade Guide
 
+## Upgrading to 2.2.1
+
+2.2.1 has no API changes. It repairs protections that did nothing before, so some sites will see a difference.
+
+**What to check:**
+
+1. **Security headers.** Routes with the `security.headers` middleware now send four headers. Look at these two:
+   - `X-Frame-Options: SAMEORIGIN` stops other sites from showing your pages in a frame. If a partner embeds a page, set the header to `null` in `security-headers` and use the CSP directive `frame-ancestors` instead.
+   - `Strict-Transport-Security: max-age=31536000` makes browsers refuse plain HTTP for this host for a year. Set it to `null` if the site must stay reachable over HTTP. Behind a proxy, it is only sent when Laravel's trusted proxies are configured.
+2. **CSP sources.** The hosts in your published `csp.additionalSources` now count. Older configs contain `https:` under `imgSrc`, which allows images from every host. Remove it if you don't want that.
+3. **Dependency scans.** `security:scan-dependencies` sends the names of your public packages (for npm also the versions) to Packagist and npm, and can find vulnerabilities it missed before. In CI without internet access, set `SECURITY_SCAN_ONLINE=false`, or pass a local file with `--advisories`. Exit code `2` means the lookup failed.
+4. **Stored CSP violations.** Older records can still contain tokens in their query strings. Empty the `csp_violation_reports` table once: `CspViolationReport::query()->delete()`. If you have more than `csp.reporting.maxStoredViolations` records (10,000 by default), the oldest are deleted as new ones come in.
+
 ## Upgrading to 2.2
 
 2.2 has no API removals, but `kses()` now filters HTML by default. Before 2.2 the default `$config = 1` ran htmLawed with no filtering, so `<script>`, `on*` handlers and `javascript:` URLs survived. That default now applies `Security::KSES_SAFE_CONFIG`, which affects `kses()`, `Security::kses()`, the `html` sanitization rule (`Security::sanitize()`, `BaseFormRequest`) and the `XssProtection` middleware.
