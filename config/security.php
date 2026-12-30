@@ -196,13 +196,18 @@ return [
 
         /*
          * Length of the nonce in bytes (base64 encoded).
-         * 16 bytes = 22 base64 characters, recommended minimum.
+         * 16 bytes is the minimum. Lower values are raised to it.
          */
         'nonceLength' => 16,
 
         /*
-         * Additional trusted external sources by directive.
-         * These are merged with the preset defaults.
+         * Additional trusted external sources by directive, added to the
+         * preset. Keys can be camelCase or kebab-case (`scriptSrc` or
+         * `script-src`). Sources for scripts and styles also reach
+         * `script-src-elem` and `style-src-elem` when the preset sets those.
+         *
+         * The relaxed preset uses 'strict-dynamic', which makes browsers
+         * ignore host names for scripts. Give those script tags the nonce.
          */
         'additionalSources' => [
             'scriptSrc' => [
@@ -217,8 +222,7 @@ return [
                 'https://fonts.bunny.net',
             ],
             'imgSrc' => [
-                'data:',
-                'https:',
+                // 'https://images.example.com',
             ],
             'connectSrc' => [
                 // 'https://api.example.com',
@@ -232,8 +236,8 @@ return [
         ],
 
         /*
-         * Custom directives to override or extend the preset.
-         * Format: 'directive-name' => ['value1', 'value2']
+         * Not used yet. To override a directive, use the
+         * `ap.security.csp.directives` filter.
          */
         'customDirectives' => [
             // 'base-uri' => ["'self'"],
@@ -286,14 +290,14 @@ return [
         ],
 
         /*
-         * Apply CSP via meta tag in addition to HTTP header.
-         * Useful as a fallback but has some limitations.
+         * Not used yet. The policy is only sent as a header.
          */
         'useMetaTag' => false,
 
         /*
-         * Add upgrade-insecure-requests directive.
-         * Automatically upgrades HTTP requests to HTTPS.
+         * Set to false to remove the upgrade-insecure-requests directive
+         * from the livewire and strict presets. Browsers then no longer
+         * upgrade HTTP requests to HTTPS.
          */
         'upgradeInsecureRequests' => env('SECURITY_CSP_UPGRADE_INSECURE', true),
 

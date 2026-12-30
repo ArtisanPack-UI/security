@@ -90,7 +90,7 @@ class CspPolicyService implements CspPolicyInterface
      */
     public function addDirective(string $directive, string|array $values): self
     {
-        $this->builder->addDirective($directive, $values);
+        $this->builder->allowSources($directive, $values);
 
         return $this;
     }
@@ -124,16 +124,10 @@ class CspPolicyService implements CspPolicyInterface
         // Determine which preset to use
         $presetName = $this->determinePreset($request);
 
-        // Apply the preset
-        $this->usePreset($presetName);
-
-        // Apply additional sources from config
-        $this->applyAdditionalSources();
-
-        // Add report URI if reporting is enabled
-        $this->applyReportingConfig();
-
         $this->isBuilt = true;
+
+        // Apply the preset and the config
+        $this->usePreset($presetName);
 
         // Log policy if debugging is enabled (nonce excluded for security)
         if (config('artisanpack.security.csp.debug.logPolicy', false)) {
@@ -148,6 +142,9 @@ class CspPolicyService implements CspPolicyInterface
 
     /**
      * Apply a named preset to the policy.
+     *
+     * Once the policy is configured for a request, the sources and the report
+     * URI from the config are added to the preset.
      */
     public function usePreset(string $preset): self
     {
@@ -158,6 +155,12 @@ class CspPolicyService implements CspPolicyInterface
         $this->currentPreset = $preset;
         $this->builder->reset();
         $this->presets[$preset]->apply($this->builder, $this->getNonce());
+
+        if ($this->isBuilt) {
+            $this->applyAdditionalSources();
+            $this->applyInsecureContentConfig();
+            $this->applyReportingConfig();
+        }
 
         return $this;
     }
@@ -355,10 +358,27 @@ class CspPolicyService implements CspPolicyInterface
     {
         $additionalSources = config('artisanpack.security.csp.additionalSources', []);
 
-        foreach ($additionalSources as $directive => $sources) {
+        foreach ((array) $additionalSources as $directive => $sources) {
             if (! empty($sources)) {
-                $this->builder->addDirective($directive, $sources);
+                $this->builder->allowSources((string) $directive, $sources);
             }
+        }
+    }
+
+    /**
+     * Apply the settings for content loaded over plain HTTP.
+     *
+     * The presets decide by default. Turning `upgradeInsecureRequests` off
+     * removes the directive, turning `blockAllMixedContent` on adds it.
+     */
+    protected function applyInsecureContentConfig(): void
+    {
+        if (! config('artisanpack.security.csp.upgradeInsecureRequests', true)) {
+            $this->builder->upgradeInsecureRequests(false);
+        }
+
+        if (config('artisanpack.security.csp.blockAllMixedContent', false)) {
+            $this->builder->blockAllMixedContent();
         }
     }
 
