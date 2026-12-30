@@ -95,8 +95,11 @@ class CspDashboard extends Component
         // Top blocked URIs
         $this->topBlockedUris = CspViolationReport::getTopBlockedUris(10)
             ->map(function ($count, $uri) {
+                // PHP turns a key such as '123' into an integer.
+                $uri = (string) $uri;
+
                 // Truncate long URIs for display
-                $displayUri = strlen($uri) > 50 ? substr($uri, 0, 47).'...' : $uri;
+                $displayUri = mb_strlen($uri) > 50 ? mb_substr($uri, 0, 47).'...' : $uri;
 
                 return ['uri' => $displayUri, 'full_uri' => $uri, 'count' => $count];
             })
@@ -111,7 +114,7 @@ class CspDashboard extends Component
             ->map(fn ($violation) => [
                 'directive' => $violation->violated_directive,
                 'blocked_uri' => $violation->blocked_uri
-                    ? (strlen($violation->blocked_uri) > 30 ? substr($violation->blocked_uri, 0, 27).'...' : $violation->blocked_uri)
+                    ? (mb_strlen($violation->blocked_uri) > 30 ? mb_substr($violation->blocked_uri, 0, 27).'...' : $violation->blocked_uri)
                     : 'N/A',
                 'occurrence_count' => $violation->occurrence_count,
                 'last_seen' => $violation->last_seen_at?->diffForHumans() ?? 'N/A',
