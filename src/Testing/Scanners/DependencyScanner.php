@@ -486,13 +486,21 @@ class DependencyScanner implements ScannerInterface
      *
      * Format: `{"vendor/package": [{"cve": "", "title": "", "affected_versions": "", "severity": ""}]}`.
      *
+     * An entry without a range counts for every version, and one without a
+     * known severity counts as high, so neither can go unnoticed.
+     *
      * @return array<string, list<array<string, mixed>>>|null Null when the file can't be used, which is reported as a finding.
      */
     protected function loadAdvisories(): ?array
     {
         $data = $this->readLock((string) $this->advisoryDatabase);
 
-        if ($data === null || array_filter($data, fn ($advisories): bool => ! is_array($advisories)) !== []) {
+        $valid = $data !== null && array_filter(
+            $data,
+            fn ($advisories): bool => ! is_array($advisories) || array_filter($advisories, 'is_array') !== $advisories,
+        ) === [];
+
+        if (! $valid) {
             // Composer and npm share the file, so report it once.
             if (! self::lookupFailed($this->findings)) {
                 $this->notChecked(
@@ -509,12 +517,12 @@ class DependencyScanner implements ScannerInterface
 
         return array_map(fn (array $advisories): array => array_values(array_map(
             fn (array $advisory): array => [
-                'id' => $advisory['cve'] ?? 'UNKNOWN',
-                'title' => $advisory['title'] ?? 'Known vulnerability in package',
-                'affected' => $advisory['affected_versions'] ?? $advisory['affected'] ?? '',
-                'severity' => $advisory['severity'] ?? 'medium',
+                'id' => AdvisoryClient::text($advisory['cve'] ?? '') ?: 'UNKNOWN',
+                'title' => AdvisoryClient::text($advisory['title'] ?? '') ?: 'Known vulnerability in package',
+                'affected' => is_string($range = $advisory['affected_versions'] ?? $advisory['affected'] ?? null) ? AdvisoryClient::text($range) : '',
+                'severity' => AdvisoryClient::severity($advisory['severity'] ?? null),
             ],
-            array_filter($advisories, 'is_array'),
+            $advisories,
         )), $data);
     }
 
@@ -526,7 +534,11 @@ class DependencyScanner implements ScannerInterface
     protected function reportVulnerabilities(string $name, string $version, array $advisories, bool $npm = false): void
     {
         foreach ($advisories as $advisory) {
-            if (! $this->versionMatchesConstraint($version, (string) $advisory['affected'])) {
+            $affected = $npm
+                ? $this->npmVersionMatches($version, $advisory['affected'])
+                : $this->versionMatchesConstraint($version, $advisory['affected']);
+
+            if (! $affected) {
                 continue;
             }
 
@@ -757,17 +769,16 @@ class DependencyScanner implements ScannerInterface
     /**
      * Check if a version matches a constraint using Composer's Semver library.
      *
-     * A version or range it can't read counts as a match: better one finding
-     * too many than a hidden one.
+     * A version or range it can't read, or an empty range, counts as a match:
+     * better one finding too many than a hidden one.
      */
     protected function versionMatchesConstraint(string $version, string $constraint): bool
     {
         // Normalize version
         $version = ltrim($version, 'v');
 
-        // Handle empty constraint
-        if (empty($constraint)) {
-            return false;
+        if (trim($constraint) === '') {
+            return true;
         }
 
         try {
@@ -775,5 +786,48 @@ class DependencyScanner implements ScannerInterface
         } catch (Exception) {
             return true;
         }
+    }
+
+    /**
+     * Check if an npm version matches an npm range.
+     *
+     * Composer reads two things differently, so the range is translated first.
+     * For npm, `1.2.3-beta.1` is lower than `1.2.3`, so `<1.2.3` includes it
+     * (as in npm audit), and `=1.2` and `<=1.2` include every 1.2.x version.
+     */
+    protected function npmVersionMatches(string $version, string $range): bool
+    {
+        // Composer orders other prerelease names (`-canary.1`, `-patch.1`) differently or not at all.
+        if (preg_match('/\d-(?!(?:alpha|beta|rc)(?:[.\d]|\+|\s|$))/', "{$version} {$range}") === 1) {
+            return true;
+        }
+
+        foreach (explode('||', $range) as $part) {
+            // Composer reads hyphen ranges the way npm does.
+            if (! str_contains($part, ' - ')) {
+                $part = (string) preg_replace_callback(
+                    '/(?<![\w.+*-])([<>]=?|=|\^|~)?\s*v?(\d+)(?:\.(\d+))?(\.\d+)?(?:\+[\w.-]+)?(?![\w.+*-])/',
+                    function (array $match): string {
+                        [$all, $operator, $major, $minor, $patch] = $match + ['', '', '', '', ''];
+                        $number = $minor === '' ? $major : "{$major}.{$minor}";
+
+                        return match (true) {
+                            $operator === '<' => "<{$number}{$patch}-stable",
+                            $patch !== '' => $all,
+                            $operator === '<=' => '<'.($minor === '' ? (int) $major + 1 : $major.'.'.((int) $minor + 1)),
+                            $operator === '=', $operator === '' => "{$number}.*",
+                            default => $all,
+                        };
+                    },
+                    $part,
+                );
+            }
+
+            if ($this->versionMatchesConstraint($version, trim($part))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

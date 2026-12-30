@@ -128,13 +128,13 @@ class AdvisoryClient
                     throw new UnexpectedValueException("{$source} sent an advisory for {$name} in an unknown format.");
                 }
 
-                $link = $this->text($advisory['link'] ?? $advisory['url'] ?? '');
+                $link = self::text($advisory['link'] ?? $advisory['url'] ?? '');
 
                 $normalized[(string) $name][] = [
                     'id' => $this->id($advisory, $link),
-                    'title' => $this->text($advisory['title'] ?? '') ?: 'Known vulnerability in package',
-                    'affected' => $this->text($advisory[$rangeKey]),
-                    'severity' => $this->severity($advisory['severity'] ?? null),
+                    'title' => self::text($advisory['title'] ?? '') ?: 'Known vulnerability in package',
+                    'affected' => self::text($advisory[$rangeKey]),
+                    'severity' => self::severity($advisory['severity'] ?? null),
                     'link' => $link,
                 ];
             }
@@ -150,7 +150,7 @@ class AdvisoryClient
      */
     protected function id(array $advisory, string $link): string
     {
-        $cve = $this->text($advisory['cve'] ?? '');
+        $cve = self::text($advisory['cve'] ?? '');
 
         if ($cve !== '') {
             return $cve;
@@ -160,16 +160,18 @@ class AdvisoryClient
             return $match[0];
         }
 
-        return $this->text($advisory['advisoryId'] ?? '')
-            ?: 'NPM-'.($this->text($advisory['id'] ?? '') ?: 'UNKNOWN');
+        return self::text($advisory['advisoryId'] ?? '')
+            ?: 'NPM-'.(self::text($advisory['id'] ?? '') ?: 'UNKNOWN');
     }
 
     /**
      * Translate a severity. An unrated advisory counts as high, so it can't slip under a threshold.
+     *
+     * @internal
      */
-    protected function severity(mixed $severity): string
+    public static function severity(mixed $severity): string
     {
-        return match (strtolower($this->text($severity))) {
+        return match (strtolower(self::text($severity))) {
             'critical' => 'critical',
             'medium', 'moderate' => 'medium',
             'low' => 'low',
@@ -179,9 +181,11 @@ class AdvisoryClient
     }
 
     /**
-     * Turn a remote value into one line of plain text, safe to print in a terminal.
+     * Turn a value from an advisory into one line of plain text, safe to print in a terminal.
+     *
+     * @internal
      */
-    protected function text(mixed $value): string
+    public static function text(mixed $value): string
     {
         if (! is_scalar($value)) {
             return '';

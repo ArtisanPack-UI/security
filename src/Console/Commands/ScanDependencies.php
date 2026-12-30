@@ -15,10 +15,10 @@ namespace ArtisanPackUI\Security\Console\Commands;
 
 use ArtisanPackUI\Security\Testing\Reporting\SecurityFinding;
 use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
-use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Console\Formatter\OutputFormatter;
+use Throwable;
 
 class ScanDependencies extends Command
 {
@@ -104,13 +104,23 @@ class ScanDependencies extends Command
             $this->line("<fg=cyan>Using local advisories:</> {$advisoriesPath}");
         }
 
-        $findings = [];
+        $findings = null;
 
         $this->task('Scanning dependencies', function () use ($scanner, &$findings) {
             $findings = $scanner->scan();
 
             return true;
         });
+
+        // A scan that stopped with an error says nothing about the dependencies.
+        $findings ??= [SecurityFinding::fromVulnerability([
+            'title' => 'Vulnerabilities Not Checked',
+            'description' => 'The dependencies were not all checked for vulnerabilities, because the scan stopped with an error.',
+            'severity' => SecurityFinding::SEVERITY_HIGH,
+            'category' => 'A06:2021-Vulnerable and Outdated Components',
+            'remediation' => 'Fix the error and run the scan again',
+            'metadata' => ['notChecked' => DependencyScanner::NOT_CHECKED_FAILED],
+        ])];
 
         // Filter by severity
         $findings = $this->filterBySeverity($findings);
@@ -152,9 +162,9 @@ class ScanDependencies extends Command
         try {
             $result = $task();
             $this->output->writeln($result ? '<fg=green>DONE</>' : '<fg=yellow>SKIPPED</>');
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->output->writeln('<fg=red>FAILED</>');
-            $this->error("    Error: {$e->getMessage()}");
+            $this->error('    Error: '.OutputFormatter::escape($e->getMessage()));
         }
     }
 
@@ -496,8 +506,8 @@ class ScanDependencies extends Command
     /**
      * Determine exit code based on findings and fail-on option.
      *
-     * 0: nothing at or above the threshold. 1: something was. 2: a lookup
-     * failed, so the result says nothing about the packages it left out.
+     * 0: nothing at or above the threshold. 1: something was. 2: a lookup or
+     * the scan failed, so the result says nothing about the packages it left out.
      *
      * @param  array<SecurityFinding>  $findings
      */

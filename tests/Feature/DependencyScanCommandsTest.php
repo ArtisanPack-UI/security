@@ -121,3 +121,18 @@ it('fails the audit when a scanner stops with an error', function (): void {
     expect(Artisan::call('security:audit', ['--scanners' => 'owasp', '--severity' => 'critical']))->toBe(1)
         ->and(Artisan::output())->toContain('Security audit failed');
 });
+
+it('reports a scan that stops with an error as incomplete', function (array $options, int $exitCode): void {
+    app()->bind(AdvisoryClient::class, fn () => throw new TypeError('Something broke'));
+
+    expect(Artisan::call('security:scan-dependencies', $options))->toBe($exitCode)
+        ->and(Artisan::output())
+        ->toContain('Something broke')
+        ->toContain('Scan incomplete')
+        ->not->toContain('passed')
+        ->not->toContain('No vulnerabilities found');
+})->with([
+    'default' => [[], 2],
+    'critical only' => [['--severity' => 'critical', '--fail-on' => 'critical'], 2],
+    'never failing' => [['--fail-on' => 'none'], 0],
+]);

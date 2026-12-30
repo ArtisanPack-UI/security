@@ -288,7 +288,7 @@ it('reports local advisories it cannot read once', function (string $content): v
 
     expect(findingTitles($findings))->toBe(['Vulnerabilities Not Checked'])
         ->and(DependencyScanner::lookupFailed($findings))->toBeTrue();
-})->with(['not json' => '{', 'wrong shape' => '{"a/b": "x"}']);
+})->with(['not json' => '{', 'wrong shape' => '{"a/b": "x"}', 'entry of a wrong type' => '{"a/b": ["CVE-1"]}']);
 
 it('says that nothing was checked when offline', function (): void {
     Http::fake();
@@ -323,3 +323,52 @@ it('still reports abandoned and old Composer packages', function (): void {
 
     expect(findingTitles($findings))->toBe(['Abandoned Package', 'Outdated Package']);
 });
+
+it('rates local advisories like published ones', function (mixed $severity, string $expected): void {
+    $findings = composerScanner([packagistPackage('a/b', '1.0.0')])
+        ->useLocalAdvisories(dependencyFile('advisories.json', ['a/b' => [['affected_versions' => '<2.0', 'severity' => $severity]]]))
+        ->scan();
+
+    expect(array_column($findings, 'severity'))->toBe([$expected]);
+})->with([
+    'capitalized' => ['High', 'high'],
+    'moderate' => ['moderate', 'medium'],
+    'unknown' => ['severe', 'high'],
+    'missing' => [null, 'high'],
+    'a list' => [['low'], 'high'],
+]);
+
+it('reports a local advisory without a usable range', function (array $advisory): void {
+    $findings = composerScanner([packagistPackage('a/b', '1.0.0')])
+        ->useLocalAdvisories(dependencyFile('advisories.json', ['a/b' => [$advisory + ['cve' => 'CVE-1']]]))
+        ->scan();
+
+    expect(array_column($findings, 'id'))->toBe(['CVE-1']);
+})->with([
+    'missing' => [['title' => 'Bug']],
+    'empty' => [['affected_versions' => ' ']],
+    'a list' => [['affected_versions' => ['<0.1']]],
+    'a number' => [['affected_versions' => 2]],
+]);
+
+it('compares npm versions the way npm does', function (string $version, string $range, bool $affected): void {
+    Http::fake([AdvisoryClient::NPM_URL => Http::response(['a' => [['title' => 'Bug', 'severity' => 'low', 'vulnerable_versions' => $range]]])]);
+
+    $findings = npmScanner(['packages' => ['node_modules/a' => npmEntry('a', $version)]])->scan();
+
+    expect(findingTitles($findings))->toBe($affected ? ['Vulnerable NPM Package: a'] : []);
+})->with([
+    'prerelease between two bounds' => ['1.2.3-beta.3', '>=1.2.3-beta.1 <1.2.3', true],
+    'prerelease of the fixed version' => ['1.2.3-rc.1', '< 1.2.3', true],
+    'the fixed version' => ['1.2.3', '>=1.2.3-beta.1 <1.2.3', false],
+    'fixed in an earlier prerelease' => ['1.2.3-beta.3', '<1.2.3-beta.2', false],
+    'prerelease of a later version' => ['1.3.0-beta.1', '<1.2.3', false],
+    'second range' => ['2.0.0-beta.1', '<1.0.0 || >=1.5.0 <2.0.0', true],
+    'prerelease name that has no order in Composer' => ['1.2.3-patch.1', '<1.2.3', true],
+    'partial upper bound' => ['1.2.9', '<=1.2', true],
+    'after a partial upper bound' => ['1.3.0', '<=1.2', false],
+    'partial version' => ['1.2.9', '1.2', true],
+    'hyphen range' => ['1.2.9', '1.0 - 1.2', true],
+    'after a hyphen range' => ['1.3.0', '1.0 - 1.2', false],
+    'every version' => ['1.0.0', '*', true],
+]);
