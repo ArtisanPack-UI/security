@@ -50,13 +50,30 @@ return [
     | Security response headers
     |--------------------------------------------------------------------------
     |
-    | Toggles the SecurityHeadersMiddleware alias. Headers themselves
-    | are configured by middleware defaults; override at the
-    | middleware level when needed.
+    | Turns the `security.headers` middleware on or off. The headers it
+    | sends are listed in `security-headers` below.
     |
     */
     'headers' => [
         'enabled' => env('SECURITY_HEADERS_ENABLED', true),
+    ],
+
+    /*
+    | Headers sent by the `security.headers` middleware. Set one to null to
+    | leave it out.
+    |
+    | Strict-Transport-Security is only sent over HTTPS. Browsers then refuse
+    | plain HTTP on this host for `max-age` seconds, and there is no quick way
+    | back. Add `includeSubDomains` only when every subdomain has HTTPS.
+    |
+    | The Content-Security-Policy comes from the `csp` middleware, so it is
+    | not set here.
+    */
+    'security-headers' => [
+        'Strict-Transport-Security' => 'max-age=31536000',
+        'X-Frame-Options' => 'SAMEORIGIN',
+        'X-Content-Type-Options' => 'nosniff',
+        'Referrer-Policy' => 'strict-origin-when-cross-origin',
     ],
 
     'rateLimiting' => [

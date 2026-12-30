@@ -140,11 +140,13 @@ class SecurityServiceProvider extends ServiceProvider
     {
         $router = $this->app['router'];
 
-        if (config('artisanpack.security.csp.enabled', true)) {
+        // These two check their own `enabled` setting. Keeping the alias when
+        // they are off means routes that use it still work.
+        if (config('artisanpack.security.csp.enabled', true) || ! isset($router->getMiddleware()['csp'])) {
             $router->aliasMiddleware('csp', ContentSecurityPolicy::class);
         }
 
-        if (config('artisanpack.security.headers.enabled', true)) {
+        if (config('artisanpack.security.headers.enabled', true) || ! isset($router->getMiddleware()['security.headers'])) {
             $router->aliasMiddleware('security.headers', SecurityHeadersMiddleware::class);
         }
 
