@@ -189,7 +189,7 @@ Users with this role bypass all permission checks.
 CSP blocks inline scripts by default. Add a nonce:
 
 ```blade
-<script nonce="{{ cspNonce() }}">
+<script @csp_nonce>
     // Your code
 </script>
 ```

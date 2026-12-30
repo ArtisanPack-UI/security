@@ -216,7 +216,7 @@ Review each item before deploying to production. Items are categorized by priori
 
 - [ ] **Nonces used** for inline scripts
   ```blade
-  <script nonce="{{ cspNonce() }}">
+  <script @csp_nonce>
   ```
 
 - [ ] **External sources explicitly listed**

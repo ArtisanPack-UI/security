@@ -83,7 +83,7 @@ class CspPolicyBuilder
      */
     public function addDirective(string $directive, string|array $values): self
     {
-        $directive = strtolower($directive);
+        $directive = self::directiveName($directive);
 
         if (! in_array($directive, self::VALID_DIRECTIVES, true)) {
             return $this;
@@ -112,11 +112,35 @@ class CspPolicyBuilder
     }
 
     /**
+     * Allow sources for a directive wherever browsers look for them.
+     *
+     * Browsers use `script-src-elem` and `style-src-elem` instead of
+     * `script-src` and `style-src` for elements, so when the policy has one of
+     * those, the sources are added there too. `'strict-dynamic'` is not: it
+     * would make browsers ignore the host names in the same directive.
+     *
+     * @since 2.2.1
+     *
+     * @param  array<string>|string  $values
+     */
+    public function allowSources(string $directive, string|array $values): self
+    {
+        $directive = self::directiveName($directive);
+        $this->addDirective($directive, $values);
+
+        if (in_array($directive, ['script-src', 'style-src'], true) && $this->hasDirective("{$directive}-elem")) {
+            $this->addDirective("{$directive}-elem", array_values(array_diff((array) $values, ["'strict-dynamic'"])));
+        }
+
+        return $this;
+    }
+
+    /**
      * Remove a directive.
      */
     public function removeDirective(string $directive): self
     {
-        unset($this->directives[strtolower($directive)]);
+        unset($this->directives[self::directiveName($directive)]);
 
         return $this;
     }
@@ -332,8 +356,8 @@ class CspPolicyBuilder
     {
         $nonceValue = "'nonce-{$nonce}'";
 
-        $this->addDirective('script-src', $nonceValue);
-        $this->addDirective('style-src', $nonceValue);
+        $this->allowSources('script-src', $nonceValue);
+        $this->allowSources('style-src', $nonceValue);
 
         return $this;
     }
@@ -343,7 +367,7 @@ class CspPolicyBuilder
      */
     public function addScriptHash(string $hash, string $algorithm = 'sha256'): self
     {
-        return $this->addDirective('script-src', "'{$algorithm}-{$hash}'");
+        return $this->allowSources('script-src', "'{$algorithm}-{$hash}'");
     }
 
     /**
@@ -351,7 +375,7 @@ class CspPolicyBuilder
      */
     public function addStyleHash(string $hash, string $algorithm = 'sha256'): self
     {
-        return $this->addDirective('style-src', "'{$algorithm}-{$hash}'");
+        return $this->allowSources('style-src', "'{$algorithm}-{$hash}'");
     }
 
     /**
@@ -405,7 +429,7 @@ class CspPolicyBuilder
      */
     public function hasDirective(string $directive): bool
     {
-        return isset($this->directives[strtolower($directive)]);
+        return isset($this->directives[self::directiveName($directive)]);
     }
 
     /**
@@ -415,7 +439,7 @@ class CspPolicyBuilder
      */
     public function getDirective(string $directive): array|bool|null
     {
-        return $this->directives[strtolower($directive)] ?? null;
+        return $this->directives[self::directiveName($directive)] ?? null;
     }
 
     /**
@@ -461,5 +485,16 @@ class CspPolicyBuilder
         $this->directives = [];
 
         return $this;
+    }
+
+    /**
+     * Get the name of a directive as used in the header: `scriptSrc` and
+     * `script_src` become `script-src`.
+     */
+    protected static function directiveName(string $directive): string
+    {
+        $directive = (string) preg_replace('/(?<=[a-z])(?=[A-Z])/', '-', trim($directive));
+
+        return strtolower(str_replace('_', '-', $directive));
     }
 }

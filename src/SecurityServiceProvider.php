@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace ArtisanPackUI\Security;
 
+use ArrayObject;
 use ArtisanPackUI\Security\Console\Commands\CheckSecurityConfiguration;
 use ArtisanPackUI\Security\Console\Commands\ClearRateLimits;
 use ArtisanPackUI\Security\Console\Commands\CspPrune;
@@ -116,17 +117,19 @@ class SecurityServiceProvider extends ServiceProvider
      */
     protected function registerCspServices(): void
     {
-        $this->app->scoped(CspNonceGenerator::class, function ($app): CspNonceGenerator {
-            return new CspNonceGenerator(
-                (int) config('artisanpack.security.csp.nonce.length', 16),
+        $this->app->scoped(CspNonceGenerator::class, fn (): CspNonceGenerator => new CspNonceGenerator);
+
+        // Scoped like the nonce: the policy contains it, so in a long-lived
+        // worker both have to start over with each request.
+        $this->app->scoped(CspPolicyService::class, function ($app): CspPolicyService {
+            return new CspPolicyService(
+                $app->make(CspNonceGenerator::class),
+                customPresets: $app->make('artisanpack.security.csp.presets'),
             );
         });
 
-        $this->app->singleton(CspPolicyService::class, function ($app): CspPolicyService {
-            return new CspPolicyService(
-                $app->make(CspNonceGenerator::class),
-            );
-        });
+        // Presets are usually registered once, at boot, and have to outlive the policy.
+        $this->app->singleton('artisanpack.security.csp.presets', fn (): ArrayObject => new ArrayObject);
 
         $this->app->bind(CspPolicyInterface::class, CspPolicyService::class);
 
@@ -140,11 +143,13 @@ class SecurityServiceProvider extends ServiceProvider
     {
         $router = $this->app['router'];
 
-        if (config('artisanpack.security.csp.enabled', true)) {
+        // These two check their own `enabled` setting. Keeping the alias when
+        // they are off means routes that use it still work.
+        if (config('artisanpack.security.csp.enabled', true) || ! isset($router->getMiddleware()['csp'])) {
             $router->aliasMiddleware('csp', ContentSecurityPolicy::class);
         }
 
-        if (config('artisanpack.security.headers.enabled', true)) {
+        if (config('artisanpack.security.headers.enabled', true) || ! isset($router->getMiddleware()['security.headers'])) {
             $router->aliasMiddleware('security.headers', SecurityHeadersMiddleware::class);
         }
 
@@ -166,6 +171,13 @@ class SecurityServiceProvider extends ServiceProvider
      */
     protected function bootRateLimiting(): void
     {
+        // The violation endpoint is public, so its limiter doesn't depend on the `rateLimiting` setting.
+        RateLimiter::for('artisanpack-csp-reports', function (Request $request): Limit {
+            $maxAttempts = (int) config('artisanpack.security.csp.reporting.maxReportsPerMinute', 60);
+
+            return $maxAttempts > 0 ? Limit::perMinute($maxAttempts)->by($request->ip()) : Limit::none();
+        });
+
         if (! config('artisanpack.security.rateLimiting.enabled', true)) {
             return;
         }
@@ -188,7 +200,7 @@ class SecurityServiceProvider extends ServiceProvider
     protected function registerBladeDirectives(): void
     {
         Blade::directive('csp_nonce', function (): string {
-            return "<?php echo 'nonce=\"' . app(\\ArtisanPackUI\\Security\\Services\\Csp\\CspNonceGenerator::class)->getNonce() . '\"'; ?>";
+            return "<?php echo 'nonce=\"' . app(\\ArtisanPackUI\\Security\\Services\\Csp\\CspNonceGenerator::class)->get() . '\"'; ?>";
         });
 
         Blade::component('csp-nonce', CspNonce::class);

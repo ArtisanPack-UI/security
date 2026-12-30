@@ -290,7 +290,7 @@ Strict CSP with nonce support.
 
 ```blade
 {{-- Using nonces --}}
-<script nonce="{{ cspNonce() }}">
+<script @csp_nonce>
     console.log('This script is allowed');
 </script>
 ```

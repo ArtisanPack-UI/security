@@ -15,9 +15,10 @@ namespace ArtisanPackUI\Security\Console\Commands;
 
 use ArtisanPackUI\Security\Testing\Reporting\SecurityFinding;
 use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
-use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Throwable;
 
 class ScanDependencies extends Command
 {
@@ -73,46 +74,53 @@ class ScanDependencies extends Command
             $scanNpm = true;
         }
 
-        $composerLock = $scanComposer ? base_path('composer.lock') : null;
-        $packageLock = $scanNpm ? base_path('package-lock.json') : null;
+        $scanner = DependencyScanner::fromConfig()->only($scanComposer, $scanNpm);
 
         // Check if files exist
-        if ($scanComposer && ! File::exists(base_path('composer.lock'))) {
+        if ($scanComposer && ! $scanner->hasComposerLock()) {
             $this->warn('composer.lock not found. Skipping Composer scan.');
-            $composerLock = null;
         }
 
-        if ($scanNpm && ! File::exists(base_path('package-lock.json'))) {
+        if ($scanNpm && ! $scanner->hasPackageLock()) {
             $this->warn('package-lock.json not found. Skipping NPM scan.');
-            $packageLock = null;
         }
 
-        if ($composerLock === null && $packageLock === null) {
+        if (! ($scanComposer && $scanner->hasComposerLock()) && ! ($scanNpm && $scanner->hasPackageLock())) {
             $this->error('No lock files found to scan.');
 
             return self::FAILURE;
         }
 
-        $scanner = new DependencyScanner(
-            $composerLock ?? 'composer.lock',
-            $packageLock ?? 'package-lock.json',
-        );
-
         // Use local advisories if provided
         if ($advisoriesPath = $this->option('advisories')) {
-            if (File::exists($advisoriesPath)) {
-                $scanner->useLocalAdvisories($advisoriesPath);
-                $this->line("<fg=cyan>Using local advisories:</> {$advisoriesPath}");
-            } else {
-                $this->warn("Advisory database not found: {$advisoriesPath}");
+            // Asking for local advisories means asking for no network requests, so don't go online instead.
+            if (! File::exists($advisoriesPath)) {
+                $this->error("Advisory database not found: {$advisoriesPath}");
+
+                return self::FAILURE;
             }
+
+            $scanner->useLocalAdvisories($advisoriesPath);
+            $this->line("<fg=cyan>Using local advisories:</> {$advisoriesPath}");
         }
+
+        $findings = null;
 
         $this->task('Scanning dependencies', function () use ($scanner, &$findings) {
             $findings = $scanner->scan();
 
             return true;
         });
+
+        // A scan that stopped with an error says nothing about the dependencies.
+        $findings ??= [SecurityFinding::fromVulnerability([
+            'title' => 'Vulnerabilities Not Checked',
+            'description' => 'The dependencies were not all checked for vulnerabilities, because the scan stopped with an error.',
+            'severity' => SecurityFinding::SEVERITY_HIGH,
+            'category' => 'A06:2021-Vulnerable and Outdated Components',
+            'remediation' => 'Fix the error and run the scan again',
+            'metadata' => ['notChecked' => DependencyScanner::NOT_CHECKED_FAILED],
+        ])];
 
         // Filter by severity
         $findings = $this->filterBySeverity($findings);
@@ -154,9 +162,9 @@ class ScanDependencies extends Command
         try {
             $result = $task();
             $this->output->writeln($result ? '<fg=green>DONE</>' : '<fg=yellow>SKIPPED</>');
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             $this->output->writeln('<fg=red>FAILED</>');
-            $this->error("    Error: {$e->getMessage()}");
+            $this->error('    Error: '.OutputFormatter::escape($e->getMessage()));
         }
     }
 
@@ -179,7 +187,8 @@ class ScanDependencies extends Command
             $findingSeverity = strtolower($finding->severity ?? 'info');
             $findingLevel = $this->severityLevels[$findingSeverity] ?? 0;
 
-            return $findingLevel >= $minLevel;
+            // What was not checked has to stay visible at every severity.
+            return $findingLevel >= $minLevel || isset($finding->metadata['notChecked']);
         });
     }
 
@@ -258,7 +267,7 @@ class ScanDependencies extends Command
                     'tool' => [
                         'driver' => [
                             'name' => 'ArtisanPackUI Security - Dependency Scanner',
-                            'version' => '2.1.0',
+                            'version' => '2.2.1',
                         ],
                     ],
                     'results' => $results,
@@ -390,7 +399,7 @@ class ScanDependencies extends Command
         }
 
         $this->newLine();
-        $this->info('Vulnerabilities Found:');
+        $this->info('Findings:');
         $this->newLine();
 
         // Group findings
@@ -415,6 +424,12 @@ class ScanDependencies extends Command
             $this->line('<fg=white;options=bold>NPM Dependencies:</>');
             $this->displayFindingsTable($npmFindings);
         }
+
+        foreach ($findings as $finding) {
+            if (isset($finding->metadata['notChecked'])) {
+                $this->warn(OutputFormatter::escape($finding->description));
+            }
+        }
     }
 
     /**
@@ -436,10 +451,10 @@ class ScanDependencies extends Command
             };
 
             $rows[] = [
-                $finding->location ?? 'Unknown',
-                $finding->id ?? 'N/A',
+                OutputFormatter::escape($finding->location ?? 'Unknown'),
+                OutputFormatter::escape($finding->id ?? 'N/A'),
                 "<fg={$severityColor}>".strtoupper($finding->severity ?? 'INFO').'</>',
-                $this->truncate($finding->title ?? '', 40),
+                OutputFormatter::escape($this->truncate($finding->title ?? '', 40)),
             ];
         }
 
@@ -491,32 +506,42 @@ class ScanDependencies extends Command
     /**
      * Determine exit code based on findings and fail-on option.
      *
+     * 0: nothing at or above the threshold. 1: something was. 2: a lookup or
+     * the scan failed, so the result says nothing about the packages it left out.
+     *
      * @param  array<SecurityFinding>  $findings
      */
     protected function determineExitCode(array $findings): int
     {
         $failOn = $this->option('fail-on');
-
-        if ($failOn === 'none') {
-            return self::SUCCESS;
-        }
-
         $failLevel = $this->severityLevels[$failOn] ?? 3; // Default to high
+
+        $this->newLine();
 
         foreach ($findings as $finding) {
             $findingSeverity = strtolower($finding->severity ?? 'info');
             $findingLevel = $this->severityLevels[$findingSeverity] ?? 0;
 
-            if ($findingLevel >= $failLevel) {
-                $this->newLine();
-                $this->error("Scan failed: Found {$findingSeverity} severity vulnerability (fail-on: {$failOn})");
+            if ($failOn !== 'none' && $findingLevel >= $failLevel && ! DependencyScanner::lookupFailed([$finding])) {
+                $this->error("Scan failed: Found {$findingSeverity} severity finding (fail-on: {$failOn})");
 
                 return self::FAILURE;
             }
         }
 
-        $this->newLine();
-        $this->info('Scan passed: No vulnerabilities at or above fail threshold.');
+        if (DependencyScanner::lookupFailed($findings)) {
+            $this->error('Scan incomplete: not all dependencies could be checked for vulnerabilities.');
+
+            return $failOn === 'none' ? self::SUCCESS : self::INVALID;
+        }
+
+        if (DependencyScanner::lookupSkipped($findings)) {
+            $this->warn('Scan finished, but not all dependencies were checked for vulnerabilities (see above).');
+
+            return self::SUCCESS;
+        }
+
+        $this->info($failOn === 'none' ? 'Scan finished.' : 'Scan passed: No vulnerabilities at or above fail threshold.');
 
         return self::SUCCESS;
     }

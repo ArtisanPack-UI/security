@@ -15,6 +15,7 @@ namespace ArtisanPackUI\Security\Testing\CiCd;
 
 use ArtisanPackUI\Security\Testing\Performance\BenchmarkResult;
 use ArtisanPackUI\Security\Testing\Reporting\SecurityFinding;
+use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
 
 class SecurityGate
 {
@@ -69,6 +70,11 @@ class SecurityGate
 
         if ($medium > $this->maxMedium) {
             $failures[] = "Medium findings ({$medium}) exceed threshold ({$this->maxMedium})";
+        }
+
+        // A check that could not be done blocks whatever the thresholds are
+        if (DependencyScanner::lookupFailed($findings)) {
+            $failures[] = 'Not everything could be checked (see the findings)';
         }
 
         // Check performance overhead

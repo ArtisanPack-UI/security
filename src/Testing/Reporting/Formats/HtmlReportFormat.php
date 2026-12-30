@@ -179,6 +179,8 @@ HTML;
         $cards = '';
 
         foreach ($severities as $severity => $count) {
+            $severity = htmlspecialchars((string) $severity);
+            $count = htmlspecialchars((string) $count);
             $cards .= <<<HTML
             <div class="summary-card {$severity}">
                 <div class="count">{$count}</div>
@@ -209,6 +211,8 @@ HTML;
         $html = '';
 
         foreach ($findings as $finding) {
+            $id = htmlspecialchars($finding->id);
+            $severity = htmlspecialchars($finding->severity);
             $title = htmlspecialchars($finding->title);
             $description = htmlspecialchars($finding->description);
             $category = htmlspecialchars($finding->category);
@@ -222,9 +226,9 @@ HTML;
             $html .= <<<HTML
             <div class="finding">
                 <div class="finding-header">
-                    <span class="severity-badge {$finding->severity}">{$finding->severity}</span>
+                    <span class="severity-badge {$severity}">{$severity}</span>
                     <span class="finding-title">{$title}</span>
-                    <span class="finding-id">{$finding->id}</span>
+                    <span class="finding-id">{$id}</span>
                 </div>
                 <div class="finding-body">
                     <p class="finding-description">{$description}</p>

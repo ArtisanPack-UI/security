@@ -27,37 +27,40 @@ Configure CSP in `config/artisanpack/security.php`:
 ```php
 'csp' => [
     'enabled' => env('SECURITY_CSP_ENABLED', true),
-    'report_only' => env('SECURITY_CSP_REPORT_ONLY', false),
+    'reportOnly' => env('SECURITY_CSP_REPORT_ONLY', false),
 
-    'directives' => [
-        'default-src' => ["'self'"],
-        'script-src' => ["'self'", "'nonce'"],
-        'style-src' => ["'self'", "'nonce'", "'unsafe-inline'"],
-        'img-src' => ["'self'", 'data:', 'https:'],
-        'font-src' => ["'self'", 'https://fonts.gstatic.com'],
-        'connect-src' => ["'self'"],
-        'media-src' => ["'self'"],
-        'object-src' => ["'none'"],
-        'frame-src' => ["'self'"],
-        'frame-ancestors' => ["'self'"],
-        'form-action' => ["'self'"],
-        'base-uri' => ["'self'"],
-        'upgrade-insecure-requests' => true,
+    // livewire, strict or relaxed
+    'preset' => env('SECURITY_CSP_PRESET', 'livewire'),
+
+    // Bytes, at least 16
+    'nonceLength' => 16,
+
+    // Added to the preset
+    'additionalSources' => [
+        'scriptSrc' => ['https://cdn.example.com'],
+        'styleSrc' => ['https://fonts.googleapis.com'],
+        'fontSrc' => ['https://fonts.gstatic.com'],
+        'imgSrc' => ['https://images.example.com'],
     ],
 
-    'nonce' => [
-        'enabled' => true,
-        'directives' => ['script-src', 'style-src'],
-    ],
+    'excludedRoutes' => ['api/*', 'livewire/*'],
 
-    'report' => [
-        'enabled' => true,
-        'endpoint' => '/csp-report',
-        'log_violations' => true,
-        'notify_on_violation' => false,
+    'upgradeInsecureRequests' => env('SECURITY_CSP_UPGRADE_INSECURE', true),
+    'blockAllMixedContent' => false,
+
+    'reporting' => [
+        // See "Violation Reporting" below
     ],
 ],
 ```
+
+### Additional Sources
+
+`additionalSources` adds hosts to a preset. Name the directives in camelCase or as in the header (`scriptSrc` or `script-src`). They also apply to routes that choose a preset themselves, such as `csp:strict`.
+
+When a preset sets `script-src-elem` or `style-src-elem`, browsers use those for `<script>`, `<style>` and `<link>` elements instead of `script-src` and `style-src`. Sources for scripts and styles are added to both.
+
+The relaxed preset uses `'strict-dynamic'`. Browsers that know it ignore host names for scripts, so scripts from your additional sources also need the nonce there.
 
 ## Basic Usage
 
@@ -82,20 +85,14 @@ protected $middlewareGroups = [
 
 ```blade
 {{-- Inline script with nonce --}}
-<script nonce="{{ cspNonce() }}">
+<script @csp_nonce>
     console.log('This script is allowed');
 </script>
 
 {{-- Inline style with nonce --}}
-<style nonce="{{ cspNonce() }}">
+<style @csp_nonce>
     .custom-class { color: blue; }
 </style>
-
-{{-- Or use the directive --}}
-@cspNonce
-<script nonce="{{ $cspNonce }}">
-    // Your inline JavaScript
-</script>
 ```
 
 ### JavaScript Framework Integration
@@ -103,7 +100,7 @@ protected $middlewareGroups = [
 For frameworks like Alpine.js or Vue.js:
 
 ```blade
-<script nonce="{{ cspNonce() }}">
+<script @csp_nonce>
     window.Alpine = Alpine;
     Alpine.start();
 </script>
@@ -238,30 +235,27 @@ A nonce is a random value generated per-request that allows specific inline scri
 ### Configuration
 
 ```php
-'nonce' => [
-    'enabled' => true,
-    'directives' => ['script-src', 'style-src'],  // Which directives use nonces
-    'length' => 32,                                // Nonce length in bytes
+'csp' => [
+    'nonceLength' => 16, // Bytes. Lower values are raised to 16.
 ],
 ```
 
 ### Accessing the Nonce
 
+```blade
+{{-- The whole attribute: nonce="..." --}}
+<script @csp_nonce>
+    console.log('Allowed');
+</script>
+
+{{-- Only the value --}}
+<meta name="csp-nonce" content="<x-csp-nonce />">
+```
+
 ```php
-// In controllers
 use ArtisanPackUI\Security\Facades\Csp;
 
 $nonce = Csp::getNonce();
-
-// In Blade
-{{ cspNonce() }}
-
-// In JavaScript (via meta tag)
-<meta name="csp-nonce" content="{{ cspNonce() }}">
-
-<script>
-    const nonce = document.querySelector('meta[name="csp-nonce"]').content;
-</script>
 ```
 
 ### Nonce with Third-Party Scripts
@@ -327,64 +321,61 @@ CSP_REPORT_ONLY=false
 ### Enable Reporting
 
 ```php
-'report' => [
-    'enabled' => true,
-    'endpoint' => '/csp-report',
-    'log_violations' => true,
-    'store_violations' => true,
-    'notify_on_violation' => true,
-    'notification_threshold' => 10,  // Notify after 10 violations/hour
+'reporting' => [
+    'enabled' => env('SECURITY_CSP_REPORTING_ENABLED', true),
+    'uri' => '/csp-violation',
+    'storeViolations' => env('SECURITY_CSP_STORE_VIOLATIONS', true),
+    'maxReportsPerMinute' => 60,    // requests per IP address, 0 = no limit
+    'maxStoredViolations' => 10000, // 0 = no limit
+    'retentionDays' => 30,          // used by security:csp:prune
 ],
 ```
 
 ### Report Endpoint
 
-The package automatically registers a report endpoint:
+The package registers `POST /csp-violation` and adds it to the policy as `report-uri`. The endpoint is public, because browsers send reports without signing in. It accepts `report-uri` reports (`application/csp-report`) and Reporting API reports (`application/reports+json`).
 
-```php
-// Handled automatically, but you can customize:
-Route::post('/csp-report', [CspReportController::class, 'store'])
-    ->withoutMiddleware(['csrf']);
-```
+It answers `204` to every request, or `429` once an IP address has sent more than `maxReportsPerMinute` requests in a minute. One request can hold up to 20 reports. Bodies over 64 KB are ignored.
+
+### What Is Stored
+
+- The same violation on the same page is one record with a counter.
+- Query strings, fragments, user names and passwords are removed from addresses, because they can hold tokens. **Paths are kept.** If your application puts secrets in paths, such as `/reset-password/{token}`, add those routes to `excludedRoutes`, so that their pages send no reports. A report from the next page can still name such a page as its referrer. To collect nothing at all, set `reporting.enabled` to `false`.
+- Setting `storeViolations` to `false` only turns off the database. The addresses, with their paths, are then written to the application log instead.
+- Nonces are removed from the stored policy.
+- Above `maxStoredViolations` records, the ones seen longest ago are deleted.
 
 ### Viewing Violations
 
 ```php
-use ArtisanPackUI\Security\Models\CspViolation;
+use ArtisanPackUI\Security\Models\CspViolationReport;
 
-// Get recent violations
-$violations = CspViolation::recent()->get();
+$latest = CspViolationReport::query()->latest('last_seen_at')->limit(20)->get();
 
-// Get violations by directive
-$scriptViolations = CspViolation::where('violated_directive', 'script-src')
-    ->get();
-
-// Get violation summary
-$summary = CspViolation::selectRaw('violated_directive, COUNT(*) as count')
-    ->groupBy('violated_directive')
-    ->get();
+$scripts = CspViolationReport::query()->where('violated_directive', 'like', 'script-src%')->get();
 ```
 
-### Violation Analysis
-
 ```bash
-# List recent CSP violations
-php artisan csp:violations
+# Statistics for the last week
+php artisan security:csp:stats --days=7 --detailed
 
-# Get violation summary
-php artisan csp:violations --summary
-
-# Export violations to CSV
-php artisan csp:violations --export=violations.csv
-
-# Clear old violations
-php artisan csp:violations --clear --older-than=30
+# Delete violations not seen for the configured number of days, or for 14 days
+php artisan security:csp:prune
+php artisan security:csp:prune --days=14
 ```
 
 ### Livewire Component
 
+With `livewire/livewire` installed, you can show the violations on a page:
+
 ```blade
-<livewire:csp-violation-viewer />
+<livewire:csp-dashboard />
+```
+
+Only users with the `viewSecurityDashboard` ability can see it, so define that gate first:
+
+```php
+Gate::define('viewSecurityDashboard', fn (User $user) => $user->is_admin);
 ```
 
 ## Common Configurations
@@ -516,27 +507,11 @@ php artisan security:generate-csp --preset=google-analytics,stripe
 ### Test CSP Policy
 
 ```bash
-# Test current policy against a URL
-php artisan security:csp:test https://example.com
+# Check the configured policy
+php artisan security:csp:test --show-policy
 
-# Validate policy syntax
-php artisan security:csp:test --validate
-
-# Check for common issues
-php artisan security:csp:test --audit
-```
-
-### Analyze Violations
-
-```bash
-# View violation report
-php artisan csp:violations --period=7d
-
-# Get recommendations based on violations
-php artisan csp:analyze
-
-# Export report
-php artisan csp:violations --export=report.json
+# Check another preset
+php artisan security:csp:test --preset=strict
 ```
 
 ## Troubleshooting
@@ -554,7 +529,7 @@ php artisan csp:violations --export=report.json
 <script>console.log('blocked');</script>
 
 {{-- After --}}
-<script nonce="{{ cspNonce() }}">console.log('allowed');</script>
+<script @csp_nonce>console.log('allowed');</script>
 ```
 
 #### Styles Not Loading
@@ -565,7 +540,7 @@ php artisan csp:violations --export=report.json
 
 ```blade
 {{-- Option 1: Nonce --}}
-<style nonce="{{ cspNonce() }}">
+<style @csp_nonce>
     .class { color: blue; }
 </style>
 

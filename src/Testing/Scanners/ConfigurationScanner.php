@@ -313,7 +313,8 @@ class ConfigurationScanner implements ScannerInterface
         }
 
         // Rate limiting
-        if (! config('artisanpack.security.rateLimit.enabled', true)) {
+        // `rateLimit` is the key read before 2.2.1
+        if (! config('artisanpack.security.rateLimiting.enabled', true) || ! config('artisanpack.security.rateLimit.enabled', true)) {
             $this->findings[] = SecurityFinding::medium(
                 'Rate Limiting Disabled',
                 'Rate limiting is disabled in security config',

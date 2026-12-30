@@ -15,6 +15,7 @@ namespace ArtisanPackUI\Security\Console\Commands;
 
 use ArtisanPackUI\Security\Contracts\CspPolicyInterface;
 use Illuminate\Console\Command;
+use Illuminate\Http\Request;
 
 class CspTest extends Command
 {
@@ -46,6 +47,9 @@ class CspTest extends Command
 
         // Show configuration
         $this->displayConfiguration();
+
+        // Build the policy the way a request to the home page gets it
+        $csp->forRequest(Request::create('/'));
 
         // Apply preset if specified
         if ($preset) {

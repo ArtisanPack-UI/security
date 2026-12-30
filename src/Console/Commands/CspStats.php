@@ -84,8 +84,11 @@ class CspStats extends Command
         if ($topBlocked->isNotEmpty()) {
             $this->info('Top Blocked URIs:');
             $rows = $topBlocked->map(function ($count, $uri) {
+                // PHP turns a key such as '123' into an integer.
+                $uri = (string) $uri;
+
                 // Truncate long URIs
-                $displayUri = strlen($uri) > 60 ? substr($uri, 0, 57).'...' : $uri;
+                $displayUri = mb_strlen($uri) > 60 ? mb_substr($uri, 0, 57).'...' : $uri;
 
                 return [$displayUri, $count];
             })->toArray();
@@ -145,7 +148,8 @@ class CspStats extends Command
             $this->newLine();
             $this->info('Top Source Files:');
             $rows = $topSources->map(function ($count, $file) {
-                $displayFile = strlen($file) > 50 ? '...'.substr($file, -47) : $file;
+                $file = (string) $file;
+                $displayFile = mb_strlen($file) > 50 ? '...'.mb_substr($file, -47) : $file;
 
                 return [$displayFile, $count];
             })->toArray();

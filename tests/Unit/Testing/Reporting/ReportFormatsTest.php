@@ -289,4 +289,28 @@ class ReportFormatsTest extends TestCase
 
         $this->assertStringContainsString('# Security Report', $output);
     }
+
+    public function test_html_format_escapes_every_value(): void
+    {
+        $payload = '"><script>alert(1)</script>';
+        $finding = new SecurityFinding(
+            id: $payload,
+            title: $payload,
+            description: $payload,
+            severity: $payload,
+            category: $payload,
+            location: $payload,
+            remediation: $payload,
+        );
+
+        $output = (new HtmlReportFormat)->format(
+            [$finding],
+            ['projectName' => $payload, 'generatedAt' => $payload],
+            ['bySeverity' => [$payload => $payload]],
+        );
+
+        $this->assertStringNotContainsString('<script>', $output);
+        $this->assertStringNotContainsString('">&lt;script', $output);
+        $this->assertStringContainsString('&quot;&gt;&lt;script&gt;', $output);
+    }
 }

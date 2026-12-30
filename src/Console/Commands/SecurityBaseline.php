@@ -18,6 +18,7 @@ use ArtisanPackUI\Security\Testing\Scanners\ConfigurationScanner;
 use ArtisanPackUI\Security\Testing\Scanners\DependencyScanner;
 use ArtisanPackUI\Security\Testing\Scanners\OwaspScanner;
 use Illuminate\Console\Command;
+use Symfony\Component\Console\Formatter\OutputFormatter;
 
 class SecurityBaseline extends Command
 {
@@ -38,7 +39,7 @@ class SecurityBaseline extends Command
     public function handle(): int
     {
         $action = $this->argument('action');
-        $path = $this->option('path') ?? $this->defaultPath;
+        $path = $this->option('path') ?? config('artisanpack.security.testing.baseline.path') ?? $this->defaultPath;
 
         return match ($action) {
             'show' => $this->showBaseline($path),
@@ -243,9 +244,18 @@ class SecurityBaseline extends Command
         $this->output->writeln('<fg=green>done</>');
 
         $this->output->write('  Dependency scan... ');
-        $scanner = new DependencyScanner;
-        $findings = array_merge($findings, $scanner->scan());
+        $scanner = DependencyScanner::fromConfig();
+        $dependencyFindings = $scanner->scan();
         $this->output->writeln('<fg=green>done</>');
+
+        // What was not checked is not a known issue to accept
+        foreach ($dependencyFindings as $finding) {
+            if (isset($finding->metadata['notChecked'])) {
+                $this->warn(OutputFormatter::escape("  {$finding->description}"));
+            } else {
+                $findings[] = $finding;
+            }
+        }
 
         $this->output->write('  Configuration scan... ');
         $scanner = new ConfigurationScanner;

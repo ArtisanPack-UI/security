@@ -17,9 +17,16 @@ use ArtisanPackUI\Security\Services\Csp\CspViolationHandler;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\RateLimiter;
+use Throwable;
 
 class CspViolationController extends Controller
 {
+    /**
+     * Larger bodies are ignored. A report is a few kilobytes at most.
+     */
+    protected const MAX_BODY_BYTES = 65536;
+
     /**
      * Create a new controller instance.
      */
@@ -29,16 +36,26 @@ class CspViolationController extends Controller
 
     /**
      * Handle a CSP violation report.
+     *
+     * Always answers 204: browsers ignore the answer, and anyone else has no
+     * need to know what became of a report.
      */
     public function report(Request $request): Response
     {
-        // CSP reports come as JSON
-        $report = $request->json()->all();
+        try {
+            if ((int) $request->header('Content-Length') <= self::MAX_BODY_BYTES) {
+                // A request can leave out its length, so never read more than one byte over the limit.
+                $content = (string) stream_get_contents($request->getContent(true), self::MAX_BODY_BYTES + 1);
 
-        // Process the violation
-        $this->handler->handle($report);
+                if (strlen($content) <= self::MAX_BODY_BYTES) {
+                    $this->handler->handlePayload(json_decode($content, true, 32));
+                }
+            }
+        } catch (Throwable $e) {
+            // Limited, because reports can be sent by anyone, any number of times.
+            RateLimiter::attempt('artisanpack-csp-report-error', 1, fn () => report($e));
+        }
 
-        // Return 204 No Content (standard response for CSP reports)
         return response()->noContent();
     }
 }

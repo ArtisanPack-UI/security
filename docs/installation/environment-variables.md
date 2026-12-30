@@ -243,7 +243,10 @@ SESSION_HTTP_ONLY=true
 |----------|------|---------|-------------|
 | `SECURITY_CSP_ENABLED` | bool | `true` | Enable CSP headers |
 | `SECURITY_CSP_REPORT_ONLY` | bool | `false` | Use report-only mode |
-| `CSP_PROFILE` | string | `'production'` | Active CSP profile |
+| `SECURITY_CSP_PRESET` | string | `livewire` | Preset: livewire, strict or relaxed |
+| `SECURITY_CSP_REPORTING_ENABLED` | bool | `true` | Collect violation reports |
+| `SECURITY_CSP_STORE_VIOLATIONS` | bool | `true` | Store violations in the database. When `false`, they go to the application log |
+| `SECURITY_CSP_UPGRADE_INSECURE` | bool | `true` | Upgrade HTTP requests to HTTPS |
 
 ---
 
@@ -252,6 +255,17 @@ SESSION_HTTP_ONLY=true
 | Variable | Type | Default | Description |
 |----------|------|---------|-------------|
 | `SECURITY_HEADERS_ENABLED` | bool | `true` | Enable security headers |
+
+---
+
+## Dependency Scanner
+
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `SECURITY_SCAN_ONLINE` | bool | `true` | Look up advisories at Packagist and npm. When `false` and without a local advisory file, vulnerabilities are not checked |
+| `SECURITY_SCAN_ADVISORIES` | string | none | Path to a local advisory file, used instead of going online |
+
+If you published the config before 2.2.1, add the `online` and `advisories` keys to it first. Without them, these variables have no effect.
 
 ---
 
@@ -472,7 +486,7 @@ SECURITY_STEP_UP_ENABLED=true
 # -----------------------------------------------------------------------------
 SECURITY_CSP_ENABLED=true
 SECURITY_CSP_REPORT_ONLY=false
-CSP_PROFILE=production
+SECURITY_CSP_PRESET=livewire
 
 # -----------------------------------------------------------------------------
 # Security Headers

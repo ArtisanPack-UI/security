@@ -7,7 +7,7 @@ The ArtisanPack UI Security package provides a comprehensive security configurat
 To publish the security configuration file, run the following Artisan command:
 
 ```bash
-php artisan vendor:publish --tag=artisanpack-package-config
+php artisan vendor:publish --tag=security-config
 ```
 
 This will publish the `security.php` configuration file to your application's `config/artisanpack` directory. You can then customize the settings in this file to suit your needs.

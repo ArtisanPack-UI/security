@@ -1,5 +1,34 @@
 # Upgrade Guide
 
+## Upgrading to 2.2.1
+
+2.2.1 has no API changes. It repairs protections that did nothing before, so some sites will see a difference.
+
+**What to check:**
+
+1. **Security headers.** Routes with the `security.headers` middleware now send four headers. Look at these two:
+   - `X-Frame-Options: SAMEORIGIN` stops other sites from showing your pages in a frame. If a partner embeds a page, set the header to `null` in `security-headers` and use the CSP directive `frame-ancestors` instead.
+   - `Strict-Transport-Security: max-age=86400` makes browsers refuse plain HTTP for this host for a day after each visit. Once every page works over HTTPS, raise it in steps, for example to a month (`2592000`) and then a year (`31536000`). The header checks report anything shorter than a year with low severity. Set it to `null` before you update if the site must stay reachable over HTTP. Browsers that already received the header keep refusing HTTP until its `max-age` runs out; to end that sooner, send `max-age=0` over HTTPS for a while (see [Strict-Transport-Security](docs/usage/security-headers.md#strict-transport-security)). Behind a proxy, it is only sent when Laravel's trusted proxies are configured.
+2. **CSP sources.** The hosts in your published `csp.additionalSources` now count. Older configs contain `https:` under `imgSrc`, which allows images from every host. Remove it if you don't want that.
+3. **Dependency scans.** `security:scan-dependencies` sends the names of your public packages (for npm also the versions) to Packagist and npm, and can find vulnerabilities it missed before. Exit code `2` means the lookup or the scan failed.
+   - In CI without internet access, pass a local file with `--advisories`. This needs no config change.
+   - `SECURITY_SCAN_ONLINE=false` keeps the scan offline. On its own it **skips the vulnerability check**: the command warns that the dependencies were not checked and exits with `0`.
+   - If you published the config before 2.2.1, `SECURITY_SCAN_ONLINE` and `SECURITY_SCAN_ADVISORIES` do nothing until you add the new keys to `config/artisanpack/security.php`:
+
+     ```php
+     'testing' => [
+         'scanners' => [
+             'dependencies' => [
+                 // keep your existing keys
+                 'online' => env('SECURITY_SCAN_ONLINE', true),
+                 'advisories' => env('SECURITY_SCAN_ADVISORIES'),
+                 'timeout' => 15,
+             ],
+         ],
+     ],
+     ```
+4. **Stored CSP violations.** Older records can still contain tokens in their query strings. Empty the `csp_violation_reports` table once: `CspViolationReport::query()->delete()`. If you have more than `csp.reporting.maxStoredViolations` records (10,000 by default), the oldest are deleted as new ones come in.
+
 ## Upgrading to 2.2
 
 2.2 has no API removals, but `kses()` now filters HTML by default. Before 2.2 the default `$config = 1` ran htmLawed with no filtering, so `<script>`, `on*` handlers and `javascript:` URLs survived. That default now applies `Security::KSES_SAFE_CONFIG`, which affects `kses()`, `Security::kses()`, the `html` sanitization rule (`Security::sanitize()`, `BaseFormRequest`) and the `XssProtection` middleware.

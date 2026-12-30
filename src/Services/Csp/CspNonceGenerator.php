@@ -24,10 +24,16 @@ class CspNonceGenerator
 
     /**
      * Create a new nonce generator instance.
+     *
+     * The configured length is at least 16 bytes, the minimum the CSP
+     * specification recommends. `csp.nonce.length` is the key read before 2.2.1.
      */
     public function __construct(?int $length = null)
     {
-        $this->length = $length ?? config('artisanpack.security.csp.nonce.length', 16);
+        $this->length = $length ?? max(16, (int) (
+            config('artisanpack.security.csp.nonce.length')
+            ?? config('artisanpack.security.csp.nonceLength')
+        ));
     }
 
     /**
@@ -51,6 +57,18 @@ class CspNonceGenerator
     public function get(): string
     {
         return $this->nonce ?? $this->generate();
+    }
+
+    /**
+     * Get the current nonce.
+     *
+     * Views compiled before 2.2.1 call this method from `@csp_nonce`.
+     *
+     * @since 2.2.1
+     */
+    public function getNonce(): string
+    {
+        return $this->get();
     }
 
     /**

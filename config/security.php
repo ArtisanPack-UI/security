@@ -50,13 +50,32 @@ return [
     | Security response headers
     |--------------------------------------------------------------------------
     |
-    | Toggles the SecurityHeadersMiddleware alias. Headers themselves
-    | are configured by middleware defaults; override at the
-    | middleware level when needed.
+    | Turns the `security.headers` middleware on or off. The headers it
+    | sends are listed in `security-headers` below.
     |
     */
     'headers' => [
         'enabled' => env('SECURITY_HEADERS_ENABLED', true),
+    ],
+
+    /*
+    | Headers sent by the `security.headers` middleware. Set one to null to
+    | leave it out.
+    |
+    | Strict-Transport-Security is only sent over HTTPS. Browsers then refuse
+    | plain HTTP on this host for `max-age` seconds, and there is no quick way
+    | back. The default is one day. Raise it in steps, up to a year (31536000),
+    | once every page works over HTTPS. Add `includeSubDomains` only when every
+    | subdomain has HTTPS.
+    |
+    | The Content-Security-Policy comes from the `csp` middleware, so it is
+    | not set here.
+    */
+    'security-headers' => [
+        'Strict-Transport-Security' => 'max-age=86400',
+        'X-Frame-Options' => 'SAMEORIGIN',
+        'X-Content-Type-Options' => 'nosniff',
+        'Referrer-Policy' => 'strict-origin-when-cross-origin',
     ],
 
     'rateLimiting' => [
@@ -179,13 +198,18 @@ return [
 
         /*
          * Length of the nonce in bytes (base64 encoded).
-         * 16 bytes = 22 base64 characters, recommended minimum.
+         * 16 bytes is the minimum. Lower values are raised to it.
          */
         'nonceLength' => 16,
 
         /*
-         * Additional trusted external sources by directive.
-         * These are merged with the preset defaults.
+         * Additional trusted external sources by directive, added to the
+         * preset. Keys can be camelCase or kebab-case (`scriptSrc` or
+         * `script-src`). Sources for scripts and styles also reach
+         * `script-src-elem` and `style-src-elem` when the preset sets those.
+         *
+         * The relaxed preset uses 'strict-dynamic', which makes browsers
+         * ignore host names for scripts. Give those script tags the nonce.
          */
         'additionalSources' => [
             'scriptSrc' => [
@@ -200,8 +224,7 @@ return [
                 'https://fonts.bunny.net',
             ],
             'imgSrc' => [
-                'data:',
-                'https:',
+                // 'https://images.example.com',
             ],
             'connectSrc' => [
                 // 'https://api.example.com',
@@ -215,8 +238,8 @@ return [
         ],
 
         /*
-         * Custom directives to override or extend the preset.
-         * Format: 'directive-name' => ['value1', 'value2']
+         * Not used yet. To override a directive, use the
+         * `ap.security.csp.directives` filter.
          */
         'customDirectives' => [
             // 'base-uri' => ["'self'"],
@@ -258,25 +281,32 @@ return [
             'logToSecurityEvents' => true,
 
             /*
-             * Maximum number of stored violations before pruning.
+             * Requests accepted per minute from one IP address, each with up
+             * to 20 reports. Further ones get a 429 response. 0 means no limit.
+             */
+            'maxReportsPerMinute' => 60,
+
+            /*
+             * Maximum number of different violations to store. The ones seen
+             * longest ago are deleted first. 0 means no limit.
              */
             'maxStoredViolations' => 10000,
 
             /*
-             * Days to retain violation reports.
+             * Days `security:csp:prune` keeps violations that no longer occur.
              */
             'retentionDays' => 30,
         ],
 
         /*
-         * Apply CSP via meta tag in addition to HTTP header.
-         * Useful as a fallback but has some limitations.
+         * Not used yet. The policy is only sent as a header.
          */
         'useMetaTag' => false,
 
         /*
-         * Add upgrade-insecure-requests directive.
-         * Automatically upgrades HTTP requests to HTTPS.
+         * Set to false to remove the upgrade-insecure-requests directive
+         * from the livewire and strict presets. Browsers then no longer
+         * upgrade HTTP requests to HTTPS.
          */
         'upgradeInsecureRequests' => env('SECURITY_CSP_UPGRADE_INSECURE', true),
 
@@ -312,6 +342,26 @@ return [
                 'enabled' => true,
                 'composerLock' => base_path('composer.lock'),
                 'packageLock' => base_path('package-lock.json'),
+
+                /*
+                 * Look up published advisories on packagist.org and
+                 * registry.npmjs.org. Only the names of packages installed
+                 * from those registries are sent, plus versions for npm.
+                 * When false, only the local advisory file is used. Without
+                 * one, vulnerabilities are not checked.
+                 */
+                'online' => env('SECURITY_SCAN_ONLINE', true),
+
+                /*
+                 * Path to a local advisory file. When set, nothing is looked
+                 * up online.
+                 */
+                'advisories' => env('SECURITY_SCAN_ADVISORIES'),
+
+                /*
+                 * Seconds to wait for each lookup.
+                 */
+                'timeout' => 15,
             ],
             'configuration' => [
                 'enabled' => true,
