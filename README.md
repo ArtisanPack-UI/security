@@ -13,8 +13,8 @@ The **core** Laravel security toolkit in the ArtisanPack UI ecosystem. Focused o
 - **KSES filtering** — `kses()` WordPress-style HTML filtering, safe to print unescaped by default (see [HTML filtering](docs/usage/html-filtering.md))
 - **Validation rules** — `NoHtml`, `SecureUrl`
 - **Middleware** — `csp`, `security.headers`, `xss.protection`, `api.security`, `api.rate_limit`
-- **Content Security Policy** — nonce generator, policy builder, presets, violation reporting endpoint, CSP dashboard Livewire component (optional — requires `livewire/livewire`), Artisan commands (`csp:test`, `csp:stats`, `csp:prune`, `security:generate-csp`)
-- **Security audit commands** — `security:audit`, `security:scan`, `security:baseline`, `security:benchmark`, `security:check-config`, `security:test-headers`, `security:scan-deps`
+- **Content Security Policy** — nonce generator, policy builder, presets, violation reporting endpoint, CSP dashboard Livewire component (optional — requires `livewire/livewire`), Artisan commands (`security:csp:test`, `security:csp:stats`, `security:csp:prune`, `security:generate-csp`)
+- **Security audit commands** — `security:audit`, `security:scan`, `security:baseline`, `security:benchmark`, `security:check-config`, `security:test-headers`, `security:scan-dependencies`
 - **Testing infrastructure** — OWASP scanner, configuration scanner, penetration testing helpers, performance benchmarks, report generators
 
 ## What's NOT in this package (sibling packages)

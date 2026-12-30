@@ -15,8 +15,8 @@ The **core** Laravel security toolkit in the ArtisanPack UI ecosystem. Focused o
 - **KSES filtering** — `kses()` WordPress-style HTML filtering, safe to print unescaped by default
 - **Validation rules** — `NoHtml`, `SecureUrl`
 - **Middleware** — `csp`, `security.headers`, `xss.protection`, `api.security`, `api.rate_limit`
-- **Content Security Policy** — nonce generator, policy builder, presets (Strict / Relaxed / Livewire), violation reporting endpoint, optional CSP dashboard Livewire component, Artisan commands (`csp:test`, `csp:stats`, `csp:prune`, `csp:generate`)
-- **Security audit + testing toolkit** — OWASP / configuration scanners, penetration testing helpers, performance benchmarks, report generators (JSON, HTML, JUnit, SARIF, Markdown), CI/CD integration, Artisan commands (`security:audit`, `security:scan`, `security:baseline`, `security:benchmark`, `security:check-config`, `security:test-headers`, `security:scan-deps`)
+- **Content Security Policy** — nonce generator, policy builder, presets (Strict / Relaxed / Livewire), violation reporting endpoint, optional CSP dashboard Livewire component, Artisan commands (`security:csp:test`, `security:csp:stats`, `security:csp:prune`, `security:generate-csp`)
+- **Security audit + testing toolkit** — OWASP / configuration scanners, penetration testing helpers, performance benchmarks, report generators (JSON, HTML, JUnit, SARIF, Markdown), CI/CD integration, Artisan commands (`security:audit`, `security:scan`, `security:baseline`, `security:benchmark`, `security:check-config`, `security:test-headers`, `security:scan-dependencies`)
 
 ## What's NOT in this package (sibling packages)
 

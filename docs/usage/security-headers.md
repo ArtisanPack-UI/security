@@ -1,36 +1,64 @@
 # Security Headers
 
-The ArtisanPack UI Security package automatically adds essential security headers to all outgoing responses to protect your application from common attacks like clickjacking and cross-site scripting (XSS).
+The `security.headers` middleware adds security headers to responses. It protects against attacks such as clickjacking and MIME sniffing.
+
+## Usage
+
+Add the middleware to the routes that need the headers, or to a whole group:
+
+```php
+Route::middleware(['csp', 'security.headers'])->group(function () {
+    // Your routes...
+});
+```
+
+The headers are not sent on routes without the middleware.
+
+## Default Headers
+
+| Header | Default | Purpose |
+|--------|---------|---------|
+| `Strict-Transport-Security` | `max-age=31536000` | Browsers use HTTPS only for this host, for one year. Sent over HTTPS only. |
+| `X-Frame-Options` | `SAMEORIGIN` | Other sites can't show your pages in a frame. |
+| `X-Content-Type-Options` | `nosniff` | Browsers don't guess file types. |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see your domain, not the full address. |
+
+The `Content-Security-Policy` header comes from the `csp` middleware. See the [CSP Framework Guide](csp.md).
+
+> **Note:** 2.0.0 to 2.2.0 did not ship these defaults, so the middleware sent nothing unless you added `security-headers` to your config yourself.
 
 ## Configuration
 
-The headers are enabled by default. You can customize them by publishing the package's configuration file:
+Publish the configuration file and edit the `security-headers` array:
 
 ```bash
-php artisan vendor:publish --tag=artisanpack-package-config
+php artisan vendor:publish --tag=security-config
 ```
-
-This will create a `config/artisanpack/security.php` file in your application. You can then edit the `security-headers` array to modify or disable specific headers. To disable a header, set its value to `null` or an empty string.
 
 ```php
 // config/artisanpack/security.php
 
 'security-headers' => [
     'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains',
-    'X-Frame-Options' => 'SAMEORIGIN',
+    'X-Frame-Options' => 'DENY',
     'X-Content-Type-Options' => 'nosniff',
-    'X-XSS-Protection' => '1; mode=block',
-    'Referrer-Policy' => 'no-referrer-when-downgrade',
-    // Disable CSP by setting it to null
-    'Content-Security-Policy' => null,
+    'Referrer-Policy' => 'strict-origin-when-cross-origin',
+    'Permissions-Policy' => 'geolocation=(), microphone=(), camera=()',
 ],
 ```
 
-## Default Headers
+Your array replaces the default one as a whole, so list every header you want. Leave a header out, or set it to `null` or an empty string, to not send it.
 
-- **Strict-Transport-Security:** Enforces HTTPS across your site.
-- **X-Frame-Options:** Protects against clickjacking.
-- **X-Content-Type-Options:** Prevents MIME-sniffing.
-- **X-XSS-Protection:** A basic XSS filter (mostly for older browsers).
-- **Referrer-Policy:** Controls how much referrer information is sent.
-- **Content-Security-Policy (CSP):** A powerful tool to prevent XSS and data injection attacks. The default is very restrictive (`default-src 'self'`); you will likely need to customize it for your application.
+A header your application sets on a response itself wins over the package's default value. If you change the value in the config, the config wins.
+
+Set `SECURITY_HEADERS_ENABLED=false` to turn the middleware off everywhere.
+
+## Strict-Transport-Security
+
+Once a browser has seen this header, it refuses plain HTTP for your host until `max-age` runs out. You can't take that back quickly, so:
+
+- Add `includeSubDomains` only when every subdomain has HTTPS.
+- Add `preload` only when you want the domain on the browsers' built-in list. Getting off that list takes months.
+- To stop using HTTPS, first send `max-age=0` for a while.
+
+Behind a load balancer or proxy that handles HTTPS, configure Laravel's [trusted proxies](https://laravel.com/docs/requests#configuring-trusted-proxies). Otherwise Laravel sees plain HTTP and the header is not sent.

@@ -145,7 +145,7 @@ php artisan security:test-headers --verbose --grade
 
 ### security:scan-dependencies
 
-Scan for known vulnerable dependencies.
+Check the versions in `composer.lock` and `package-lock.json` against published security advisories.
 
 ```bash
 php artisan security:scan-dependencies [options]
@@ -155,8 +155,25 @@ php artisan security:scan-dependencies [options]
 
 | Option | Description |
 |--------|-------------|
-| `--format=<format>` | Output format (text, json) |
-| `--fail-on-vulnerability` | Exit with error if vulnerabilities found |
+| `--composer` | Only scan Composer dependencies |
+| `--npm` | Only scan npm dependencies |
+| `--severity=<level>` | Only show this severity and higher (low, medium, high, critical) |
+| `--format=<format>` | Output format (table, json, sarif) |
+| `--output=<file>` | Write the result to a file |
+| `--advisories=<file>` | Use a local advisory file instead of going online |
+| `--fail-on=<level>` | Lowest severity that makes the command fail (default: high; `none` never fails) |
+
+**Exit codes:**
+
+| Code | Meaning |
+|------|---------|
+| `0` | Nothing at or above `--fail-on` was found, or the check is turned off |
+| `1` | A vulnerable package was found, or the options are wrong |
+| `2` | The advisories could not be looked up, so the result is incomplete |
+
+**What is sent:** the names of packages from packagist.org go to Packagist, and the names and versions of packages from the public npm registry go to npm. Packages from other sources (private repositories, local paths, Git) are never sent. The command says how many it did not check.
+
+To stay offline, set `SECURITY_SCAN_ONLINE=false`. Without a local advisory file (`--advisories` or `SECURITY_SCAN_ADVISORIES`), the command then says that nothing was checked.
 
 ---
 
@@ -803,66 +820,40 @@ php artisan security:generate-csp [options]
 
 ### security:csp:test
 
-Test CSP policy configuration.
+Check the configured CSP policy.
 
 ```bash
-php artisan security:csp:test [url] [options]
-```
-
-**Arguments:**
-
-| Argument | Description |
-|----------|-------------|
-| `url` | URL to test (default: APP_URL) |
-
-**Options:**
-
-| Option | Description |
-|--------|-------------|
-| `--validate` | Validate policy syntax |
-| `--audit` | Check for common issues |
-
-**Examples:**
-
-```bash
-# Test CSP on application URL
-php artisan security:csp:test
-
-# Test specific URL
-php artisan security:csp:test https://example.com
-
-# Validate and audit
-php artisan security:csp:test --validate --audit
-```
-
----
-
-### csp:violations
-
-Manage CSP violations.
-
-```bash
-php artisan csp:violations [options]
+php artisan security:csp:test [options]
 ```
 
 **Options:**
 
 | Option | Description |
 |--------|-------------|
-| `--summary` | Show violation summary |
-| `--export=<file>` | Export to file |
-| `--clear` | Clear old violations |
-| `--older-than=<days>` | For --clear, specify age |
+| `--preset=<name>` | Check this preset (livewire, strict, relaxed) |
+| `--show-policy` | Show the full policy |
 
 ---
 
-### csp:analyze
+### security:csp:stats
 
-Analyze CSP violations and suggest improvements.
+Show statistics of the stored CSP violations.
 
-```bash
-php artisan csp:analyze
-```
+| Option | Description |
+|--------|-------------|
+| `--days=<days>` | Number of days to include (default: 7) |
+| `--detailed` | Show a detailed breakdown |
+
+---
+
+### security:csp:prune
+
+Delete old CSP violations.
+
+| Option | Description |
+|--------|-------------|
+| `--days=<days>` | Keep violations seen in this many days (default: `csp.reporting.retentionDays`) |
+| `--force` | Don't ask for confirmation |
 
 ---
 

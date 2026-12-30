@@ -483,81 +483,53 @@ php artisan vendor:publish --provider="ArtisanPackUI\Security\SecurityServicePro
 
 ## Content Security Policy
 
-```php
-'csp' => [
-    'enabled' => env('SECURITY_CSP_ENABLED', true),
-    'report_only' => env('SECURITY_CSP_REPORT_ONLY', false),
-
-    // CSP directives
-    'directives' => [
-        'default-src' => ["'self'"],
-        'script-src' => ["'self'", "'nonce'"],
-        'style-src' => ["'self'", "'nonce'", "'unsafe-inline'"],
-        'img-src' => ["'self'", 'data:', 'https:'],
-        'font-src' => ["'self'", 'https://fonts.gstatic.com'],
-        'connect-src' => ["'self'"],
-        'media-src' => ["'self'"],
-        'object-src' => ["'none'"],
-        'frame-src' => ["'self'"],
-        'frame-ancestors' => ["'self'"],
-        'form-action' => ["'self'"],
-        'base-uri' => ["'self'"],
-        'upgrade-insecure-requests' => true,
-    ],
-
-    // Nonce settings
-    'nonce' => [
-        'enabled' => true,
-        'directives' => ['script-src', 'style-src'],
-        'length' => 32,
-    ],
-
-    // Violation reporting
-    'report' => [
-        'enabled' => true,
-        'endpoint' => '/csp-report',
-        'log_violations' => true,
-        'store_violations' => true,
-        'notify_on_violation' => false,
-    ],
-],
-```
-
-### Option Reference
+See [Configuration](../usage/csp.md#configuration) and [Violation Reporting](../usage/csp.md#violation-reporting) in the CSP Framework Guide.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `csp.enabled` | bool | `true` | Enable CSP headers |
-| `csp.report_only` | bool | `false` | Use report-only mode |
-| `csp.nonce.enabled` | bool | `true` | Enable nonce generation |
-| `csp.report.enabled` | bool | `true` | Enable violation reporting |
+| `csp.enabled` | bool | `true` | Send the policy on routes with the `csp` middleware |
+| `csp.reportOnly` | bool | `false` | Report violations without blocking anything |
+| `csp.preset` | string | `livewire` | `livewire`, `strict` or `relaxed` |
+| `csp.nonceLength` | int | `16` | Length of the nonce in bytes, at least 16 |
+| `csp.additionalSources` | array | font hosts | Sources to add to the preset, by directive |
+| `csp.reporting.enabled` | bool | `true` | Collect violation reports |
 
 ---
 
 ## Security Headers
 
+The headers sent by the `security.headers` middleware. See [Security Headers](../usage/security-headers.md).
+
 ```php
-'security_headers' => [
-    'enabled' => env('SECURITY_HEADERS_ENABLED', true),
+'security-headers' => [
+    'Strict-Transport-Security' => 'max-age=31536000',
+    'X-Frame-Options' => 'SAMEORIGIN',
+    'X-Content-Type-Options' => 'nosniff',
+    'Referrer-Policy' => 'strict-origin-when-cross-origin',
+],
+```
 
-    'headers' => [
-        'Strict-Transport-Security' => 'max-age=31536000; includeSubDomains',
-        'X-Frame-Options' => 'SAMEORIGIN',
-        'X-Content-Type-Options' => 'nosniff',
-        'X-XSS-Protection' => '1; mode=block',
-        'Referrer-Policy' => 'strict-origin-when-cross-origin',
-        'Permissions-Policy' => 'geolocation=(), microphone=(), camera=()',
-    ],
+---
 
-    // HSTS settings
-    'hsts' => [
-        'enabled' => true,
-        'max_age' => 31536000,
-        'include_subdomains' => true,
-        'preload' => false,
+## Dependency Scanner
+
+```php
+'testing' => [
+    'scanners' => [
+        'dependencies' => [
+            'online' => env('SECURITY_SCAN_ONLINE', true),
+            'advisories' => env('SECURITY_SCAN_ADVISORIES'),
+            'timeout' => 15,
+        ],
     ],
 ],
 ```
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `online` | bool | `true` | Look up advisories at Packagist and npm |
+| `advisories` | string | `null` | Path to a local advisory file, used instead of going online |
+| `timeout` | int | `15` | Seconds to wait for each request |
 
 ---
 

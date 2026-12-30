@@ -519,7 +519,7 @@ $user->hasRole('super-admin');  // Must match exactly
 1. **Add nonce to inline scripts**:
 
 ```blade
-<script nonce="{{ cspNonce() }}">
+<script @csp_nonce>
     // Your code
 </script>
 ```

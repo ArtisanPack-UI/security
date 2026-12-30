@@ -7,7 +7,7 @@ The ArtisanPack UI Security package provides a simple way to protect your applic
 The rate limiting feature is enabled by default. To customize the settings, publish the package's configuration file:
 
 ```bash
-php artisan vendor:publish --tag=artisanpack-package-config
+php artisan vendor:publish --tag=security-config
 ```
 
 This will create a `config/artisanpack/security.php` file. You can then edit the `rateLimiting` section.
@@ -73,3 +73,7 @@ php artisan security:rate-limit:clear --ip="127.0.0.1"
 # Clear for a specific user ID
 php artisan security:rate-limit:clear --user=1
 ```
+
+The command clears the limiters in `rateLimiting.limiters`, the limit on CSP violation reports, and the limits of the `api.rate_limit` middleware. It lists the ones that had a counter, or says that there were none.
+
+Limiters you register yourself with `RateLimiter::for()` are only included when they are also listed in `rateLimiting.limiters` and use the plain IP address or user ID as their key. The Redis version of the `throttle` middleware (`throttleWithRedis()`) keeps its counters elsewhere, so they are not cleared either.
