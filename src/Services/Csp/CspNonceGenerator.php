@@ -54,6 +54,18 @@ class CspNonceGenerator
     }
 
     /**
+     * Get the current nonce.
+     *
+     * Views compiled before 2.2.1 call this method from `@csp_nonce`.
+     *
+     * @since 2.2.1
+     */
+    public function getNonce(): string
+    {
+        return $this->get();
+    }
+
+    /**
      * Check if a nonce has been generated.
      */
     public function hasNonce(): bool

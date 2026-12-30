@@ -190,7 +190,7 @@ class SecurityServiceProvider extends ServiceProvider
     protected function registerBladeDirectives(): void
     {
         Blade::directive('csp_nonce', function (): string {
-            return "<?php echo 'nonce=\"' . app(\\ArtisanPackUI\\Security\\Services\\Csp\\CspNonceGenerator::class)->getNonce() . '\"'; ?>";
+            return "<?php echo 'nonce=\"' . app(\\ArtisanPackUI\\Security\\Services\\Csp\\CspNonceGenerator::class)->get() . '\"'; ?>";
         });
 
         Blade::component('csp-nonce', CspNonce::class);
