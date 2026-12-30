@@ -171,6 +171,13 @@ class SecurityServiceProvider extends ServiceProvider
      */
     protected function bootRateLimiting(): void
     {
+        // The violation endpoint is public, so its limiter doesn't depend on the `rateLimiting` setting.
+        RateLimiter::for('artisanpack-csp-reports', function (Request $request): Limit {
+            $maxAttempts = (int) config('artisanpack.security.csp.reporting.maxReportsPerMinute', 60);
+
+            return $maxAttempts > 0 ? Limit::perMinute($maxAttempts)->by($request->ip()) : Limit::none();
+        });
+
         if (! config('artisanpack.security.rateLimiting.enabled', true)) {
             return;
         }

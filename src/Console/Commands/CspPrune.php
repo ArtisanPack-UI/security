@@ -24,7 +24,7 @@ class CspPrune extends Command
      * @var string
      */
     protected $signature = 'security:csp:prune
-                            {--days=30 : Number of days to retain violations}
+                            {--days= : Number of days to retain violations (default: csp.reporting.retentionDays)}
                             {--force : Skip confirmation prompt}';
 
     /**
@@ -39,7 +39,7 @@ class CspPrune extends Command
      */
     public function handle(): int
     {
-        $days = (int) $this->option('days');
+        $days = (int) ($this->option('days') ?? config('artisanpack.security.csp.reporting.retentionDays', 30));
 
         if ($days < 1) {
             $this->error('Retention days must be a positive integer.');

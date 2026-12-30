@@ -279,12 +279,19 @@ return [
             'logToSecurityEvents' => true,
 
             /*
-             * Maximum number of stored violations before pruning.
+             * Reports accepted per minute from one IP address. Further ones
+             * get a 429 response. 0 means no limit.
+             */
+            'maxReportsPerMinute' => 60,
+
+            /*
+             * Maximum number of different violations to store. The ones seen
+             * longest ago are deleted first. 0 means no limit.
              */
             'maxStoredViolations' => 10000,
 
             /*
-             * Days to retain violation reports.
+             * Days `security:csp:prune` keeps violations that no longer occur.
              */
             'retentionDays' => 30,
         ],
